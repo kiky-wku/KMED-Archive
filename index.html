@@ -20,10 +20,23 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="공부하니">
 <script>
+// 어느 브라우저에서나 : 저장소가 막힌 브라우저(사생활 보호, 자동화 도구 등)는 메모리로 대신, 오래된 브라우저용 보조 기능
+(function () {
+  function mem() { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } }; }
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    try { var s = window[n]; s.setItem('__t', '1'); s.removeItem('__t'); }
+    catch (e) { try { Object.defineProperty(window, n, { value: mem(), configurable: true }); } catch (e2) {} }
+  });
+  if (window.crypto && !crypto.randomUUID) crypto.randomUUID = function () { return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); };
+  if (!Array.prototype.at) Array.prototype.at = function (i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return this[i]; };
+  window.__demo = /[?&]demo(=|&|$)/.test(location.search);
+})();
+</script>
+<script>
 // 카카오톡 안에서 열면 기본 브라우저(아이폰은 사파리)로 다시 열기
 (function () {
   var ua = navigator.userAgent || '';
-  if (!/KAKAOTALK/i.test(ua)) return;
+  if (!/KAKAOTALK/i.test(ua) || window.__demo) return;
   var url = location.href;
   try { if (sessionStorage.getItem('kmed:ext') === url) { window.__inapp = true; return; } sessionStorage.setItem('kmed:ext', url); } catch (e) {}
   location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
@@ -66,6 +79,28 @@
 })();
 </script>
 <div id="toast" class="toast"></div>
+<noscript>
+  <div class="nojs">
+    <h1>공부하니</h1>
+    <p>원광대 한의대 학생을 위한 학습 자료 아카이브입니다. 이 화면은 자바스크립트가 켜진 브라우저에서 열립니다.</p>
+    <p>로그인 없이 둘러보려면 데모 주소 https://studyhani.com/?demo 를 크롬, 사파리, 엣지, 파이어폭스 최신 버전에서 열어 주세요.</p>
+    <h2>주요 화면</h2>
+    <ul>
+      <li>홈 : 과목 카드(시험 가까운 순, D-day, 진도), 최근 본 자료, 이번 주 학습 현황(요일별 그래프, 연속 학습, 최근 7일), 다가오는 일정, 새 소식, 통합 검색</li>
+      <li>과목 : 범위(중간, 기말)별 자료 탭, 써머리 PDF 보기, 플래시카드, 그림 가리기 카드, 기출문제와 예상문제, 한문 과목은 한자 읽기와 문장 순서 맞추기</li>
+      <li>일정 : 개인 일정과 학과 일정(시험, 과제, 기타), 전공 시험 날짜, D-1과 당일 알림</li>
+      <li>그 밖 : 오답 제보, 즐겨찾기, 학습 통계, 패스키 로그인, 관리자 화면(회원, 과목, 저장 공간)</li>
+    </ul>
+  </div>
+</noscript>
+<script>
+// 화면을 못 띄우는 브라우저면 빈 화면 대신 안내
+setTimeout(function () {
+  var app = document.getElementById('app');
+  if (!app || app.childElementCount) return;
+  app.innerHTML = '<div class="nojs"><h1>공부하니</h1><p>이 브라우저에서는 화면을 불러오지 못했습니다.</p><p>크롬, 사파리, 엣지, 파이어폭스 최신 버전에서 다시 열어 주세요.</p></div>';
+}, 12000);
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
