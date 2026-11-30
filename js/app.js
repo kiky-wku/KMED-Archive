@@ -5,6 +5,7 @@ import { welcomeView } from './views/welcome.js';
 import { homeView } from './views/home.js';
 import { settingsView } from './views/settings.js';
 import { myStatsView } from './views/my-stats.js';
+import { planView } from './views/plan.js';
 import { adminView } from './views/admin.js';
 import { subjectView } from './views/subject.js';
 import { registerSW, syncPush, disablePush, clearBadge } from './data/push.js';
@@ -72,6 +73,7 @@ export async function route(opt = {}) {
   if (a === 's' && b) return mount(subjectView(b, q));
   if (a === 'settings') return mount(settingsView());
   if (a === 'stats') return mount(myStatsView());
+  if (a === 'plan') return mount(planView(q));
   if (a === 'admin' && isAdmin()) return mount(adminView(q));
   location.hash = '#/home';
 }

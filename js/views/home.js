@@ -89,7 +89,7 @@ export function homeView(q) {
       sec('hm-recent', h('h2', {}, '최근 본 자료'), iconBtn('right', '최근 본 자료 전체', () => openRecentAll()), recentBox),
       sec('hm-wk', h('h2', {}, '이번 주 학습 현황'), iconBtn('right', '내 학습', () => go('#/stats')), weekBox),
       h('div', { class: 'hm-side' },
-        sec('hm-plan', h('h2', {}, '다가오는 일정'), h('span', { class: 'hm-btns' }, iconBtn('pen', '일정 고치기', () => openPlan(g, s, subjects, refreshPlan)), iconBtn('right', '일정 전체 보기', () => openPlanAll())), evBox),
+        sec('hm-plan', h('h2', {}, '다가오는 일정'), h('span', { class: 'hm-btns' }, iconBtn('pen', '일정 고치기', () => openPlan(g, s, subjects, refreshPlan)), iconBtn('right', '일정 달력으로 보기', () => go('#/plan'))), evBox),
         sec('hm-news', h('h2', {}, '새 소식'), iconBtn('bell', '알림', () => openNotifs()), newsBox))));
 
   // 목록은 칸 높이에 통째로 들어가는 줄만 보여 줌
@@ -123,19 +123,6 @@ export function homeView(q) {
       h('span', { class: 'hm-dt' }, h('b', {}, String(d.getDate())), h('span', {}, `${d.getMonth() + 1}월 ${DAY[d.getDay()]}`)),
       h('span', { class: 'hm-tx' }, h('b', {}, title), h('span', {}, `${kind}, ${hm(x.at)}`)),
       h('span', { class: 'hm-left' }, n === 0 ? 'D-DAY' : `D-${n}`));
-  }
-  // 전체 보기 : 달별로 묶어서 모두
-  function openPlanAll() {
-    const all = planAll();
-    const body = h('div', { class: 'hm-all' });
-    if (!all.length) body.append(h('div', { class: 'hm-empty' }, '다가오는 일정이 없습니다'));
-    let mon = -1, list = null;
-    all.forEach((x, i) => {
-      const d = new Date(x.at);
-      if (d.getMonth() !== mon) { mon = d.getMonth(); list = h('div', { class: 'hm-list free' }); body.append(h('h3', { class: 'hm-h3' }, `${mon + 1}월`), list); }
-      list.append(evRow(x, i === 0));
-    });
-    modal({ title: '다가오는 일정', body });
   }
   function paintPlan() {
     const all = planAll();
@@ -192,13 +179,13 @@ export function homeView(q) {
       return h('button', { class: 'hm-row', onclick: () => go(x.hash) },
         h('span', { class: 'hm-ri' }, icon(KIND_ICON[kind] || 'play')),
         h('span', { class: 'hm-tx' }, h('b', {}, x.label.replace(/\s*·\s*/g, ' ')), h('span', {}, sub ? `${sub.name}, 이어서 학습하기` : '이어서 학습하기')),
-        h('span', { class: 'hm-t' }, ago(x.at)), go1);
+        go1 || h('span', { class: 'hm-t' }, ago(x.at)));
     }
     const f = x.file;
     return h('button', { class: 'hm-row', onclick: () => openFile(f) },
       h('span', { class: 'hm-ri' }, icon('file')),
       h('span', { class: 'hm-tx' }, h('b', {}, fileTitle(f)), h('span', {}, f.subjects?.name || '')),
-      h('span', { class: 'hm-t' }, ago(x.at)), go1);
+      go1 || h('span', { class: 'hm-t' }, ago(x.at)));
   }
   loadRecent(12).then((list) => {
     recent = list;
@@ -315,7 +302,7 @@ async function openSemMenu(anchor, g, s) {
 // ─────────────────────────────────────────────
 const pad = (n) => String(n).padStart(2, '0');
 
-function openPlan(g, s, subjects, onChange) {
+export function openPlan(g, s, subjects, onChange) {
   let changed = false;
   const admin = seesAll();
   let grade = g;                       // 관리자는 학년을 골라 다른 학년 일정도 넣고 고침

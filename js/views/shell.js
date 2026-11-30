@@ -3,7 +3,7 @@ import { S, isAdmin, signOut, go } from '../app.js';
 import { openGuide } from './guide.js';
 
 // 상단 바 + 숨겨진 사이드바(☰)
-export function shell({ title, active, left, right, body, tone, fit }) {
+export function shell({ title, active, left, right, body, tone, fit, logo, head }) {
   const scrim = h('div', { class: 'scrim', onclick: close });
   const nav = (ic, label, hash, key) => h('button', {
     class: 'nav-i' + (active === key ? ' on' : ''),
@@ -17,6 +17,7 @@ export function shell({ title, active, left, right, body, tone, fit }) {
     ),
     nav('home', '홈', '#/home', 'home'),
     nav('chart', '내 학습', '#/stats', 'stats'),
+    nav('cal', '일정', '#/plan', 'plan'),
     nav('gear', '설정', '#/settings', 'settings'),
     isAdmin() ? nav('shield', '관리', '#/admin', 'admin') : null,
     h('button', { class: 'nav-i', onclick: () => { close(); setTimeout(openGuide, 200); } }, icon('book'), '사용법 안내'),
@@ -32,7 +33,8 @@ export function shell({ title, active, left, right, body, tone, fit }) {
     left || (active === 'home'
       ? h('button', { class: 'ib', 'aria-label': '메뉴', onclick: open }, icon('menu'))
       : h('button', { class: 'ib', 'aria-label': '뒤로', onclick: () => go('#/home') }, icon('back'))),
-    typeof title === 'string' ? h('div', { class: 'ttl' }, title) : title,
+    logo ? h('button', { class: 'logo-btn', 'aria-label': '홈', onclick: () => go('#/home') }, h('img', { class: 'logo-h', src: 'icons/logo-h.png', alt: '工夫韓醫 YRR STUDY' }))
+      : typeof title === 'string' ? h('div', { class: 'ttl' }, title) : title,
     h('div', { class: 'right' }, right),
   );
 
@@ -43,7 +45,7 @@ export function shell({ title, active, left, right, body, tone, fit }) {
   document.documentElement.style.backgroundColor = paper;
   document.body.style.backgroundColor = paper;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
-  const root = h('div', { class: [tone === 'gray' ? 'tone-gray' : '', fit ? `fit ${fit}` : ''].join(' ').trim() }, top, h('main', { class: 'page' }, body), scrim, side);
+  const root = h('div', { class: [tone === 'gray' ? 'tone-gray' : '', fit ? `fit ${fit}` : ''].join(' ').trim() }, top, h('main', { class: 'page' }, logo && head !== false ? h('div', { class: 'page-head' }, h('h1', {}, title)) : null, body), scrim, side);
   root.cleanup = () => window.removeEventListener('scroll', onScroll);
   return root;
 }

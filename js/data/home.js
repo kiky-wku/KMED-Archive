@@ -28,6 +28,12 @@ export async function loadEvents(g) {
   if (error) return [];
   return (data || []).filter((e) => e.scope === 'me' || e.grade === g);
 }
+// 달력용 : 기간 안 일정 (지난 일정 포함)
+export async function loadEventsBetween(g, from, to) {
+  const { data, error } = await sb.from('events').select('*').gte('at', from.toISOString()).lt('at', to.toISOString()).order('at').limit(300);
+  if (error) return [];
+  return (data || []).filter((e) => e.scope === 'me' || e.grade === g);
+}
 export const addEvent = (row) => sb.from('events').insert(row).select().single();
 export const updateEvent = (id, patch) => sb.from('events').update(patch).eq('id', id);
 export const deleteEvent = (id) => sb.from('events').delete().eq('id', id);

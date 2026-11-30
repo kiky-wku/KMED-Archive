@@ -20,7 +20,7 @@ const logs=()=>{const a=[];const d=['iPad · Safari · 앱','Mac · Safari','iPh
 function q(table){
   const f={}; let one=false, write=false, rng=null, op=null, payload=null, inv=null;
   let cnt=false;
-  const b={select(c,o){if(o&&o.count)cnt=true;return b},eq(k,v){f[k]=v;return b},ilike(k,v){f['ilike']=[k,v];return b},is(k,v){f['is_'+k]=v;return b},gte(){return b},or(){b._or=1;return b},not(){return b},in(k,v){inv=v;return b},order(){return b},limit(){return b},range(a,z){rng=[a,z];return b},
+  const b={select(c,o){if(o&&o.count)cnt=true;return b},eq(k,v){f[k]=v;return b},ilike(k,v){f['ilike']=[k,v];return b},lt(k,v){return b},lte(k,v){return b},is(k,v){f['is_'+k]=v;return b},gte(){return b},or(){b._or=1;return b},not(){return b},in(k,v){inv=v;return b},order(){return b},limit(){return b},range(a,z){rng=[a,z];return b},
     insert(p){write=true;op='ins';payload=p;return b},update(p){write=true;op='upd';payload=p;return b},delete(){write=true;op='del';return b},upsert(p){write=true;op='up';payload=p;return b},
     single(){one=true;return b},maybeSingle(){one=true;return b},
     then(res,rej){let data=null;

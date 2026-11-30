@@ -87,7 +87,7 @@ export function settingsView() {
       h('span', {}, isIOS ? '사파리 아래쪽 공유 버튼을 누르고 홈 화면에 추가를 고르면 앱처럼 쓸 수 있습니다.' : '브라우저 메뉴에서 앱 설치 또는 홈 화면에 추가를 고르면 앱처럼 쓸 수 있습니다.'))
     : null;
 
-  const body = h('div', { class: 'stg' },
+  const body = h('div', { class: 'stg' }, h('h1', { class: 'pg-h1' }, '설정'),
     infoBox,
     section('알림', pushRow()),
     p.role === 'writer' || isAdmin() ? section('Claude 연결', claudeBox()) : null,
@@ -97,7 +97,7 @@ export function settingsView() {
       h('button', { class: 'st-row st-btn', onclick: () => location.reload() }, h('span', { class: 'k' }, '새로고침'), h('span', { class: 'v' }), icon('right', 'icon s')),
       h('button', { class: 'st-row st-btn danger', onclick: () => signOut() }, h('span', { class: 'k' }, '로그아웃'), h('span', { class: 'v' }), icon('out', 'icon s'))),
   );
-  return shell({ title: '설정', active: 'settings', body, tone: 'gray' });
+  return shell({ title: '설정', logo: true, head: false, active: 'settings', body, tone: 'gray' });
 }
 
 // 이 기기에 저장된 자료 (인터넷 없이 열기용)

@@ -14,7 +14,7 @@ const ymd = (d) => new Date(d.getTime() + 9 * 3600e3).toISOString().slice(0, 10)
 export function myStatsView() {
   const week = h('section', { class: 'ms-week' }, h('i', { class: 'skel', style: { height: '150px', borderRadius: '22px' } }));
   const subs = h('div', { class: 'ms-subs' }, h('i', { class: 'skel', style: { height: '120px', borderRadius: '20px' } }));
-  const body = h('div', { class: 'ms' }, week, h('h2', { class: 'ms-h' }, '과목별 진도'), subs);
+  const body = h('div', { class: 'ms' }, h('h1', { class: 'pg-h1' }, '내 학습'), week, h('h2', { class: 'ms-h' }, '과목별 진도'), subs);
 
   // 이번 주
   studyDays(60).then((m) => {
@@ -64,6 +64,6 @@ export function myStatsView() {
     }));
   })();
 
-  return shell({ title: '내 학습', active: 'stats', body, tone: 'gray' });
+  return shell({ title: '내 학습', logo: true, head: false, active: 'stats', body, tone: 'gray' });
 }
 
