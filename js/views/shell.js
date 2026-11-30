@@ -38,6 +38,11 @@ export function shell({ title, active, left, right, body, tone, fit }) {
 
   const onScroll = () => top.classList.toggle('scrolled', window.scrollY > 4);
   window.addEventListener('scroll', onScroll, { passive: true });
+  // 상단 상태 표시줄, 사파리 위쪽 흐림 색을 화면 바탕색과 맞춤 (회색 화면 위에 흰 띠가 생기지 않게)
+  const paper = tone === 'gray' ? '#F4F5F7' : '#FFFFFF';
+  document.documentElement.style.backgroundColor = paper;
+  document.body.style.backgroundColor = paper;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', paper);
   const root = h('div', { class: [tone === 'gray' ? 'tone-gray' : '', fit ? `fit ${fit}` : ''].join(' ').trim() }, top, h('main', { class: 'page' }, body), scrim, side);
   root.cleanup = () => window.removeEventListener('scroll', onScroll);
   return root;
