@@ -154,7 +154,7 @@ export function homeView(q) {
         h('span', { class: 'hm-emo' }, sub.icon || sub.name.slice(0, 1)),
         h('span', { class: 'hm-name' }, sub.name),
         h('span', { class: 'hm-sub' + (n !== null && n <= 3 ? ' r' : '') }, sub2),
-        pct === null ? h('span', { class: 'hm-pb' }) : h('span', { class: 'hm-pb' }, h('span', { class: 'hm-bar' }, h('i', { style: { width: `${pct}%` } })), `${pct}%`));
+        pct === null ? h('span', { class: 'hm-pb' }) : h('span', { class: 'hm-pb' }, h('span', { class: 'hm-bar' }, h('i', { style: { width: pct ? `max(5px, ${pct}%)` : '0' } })), `${pct}%`));
     }));
     requestAnimationFrame(navPaint);
   }
@@ -169,32 +169,32 @@ export function homeView(q) {
 
   // ── 최근 본 자료 ──
   let recent = [];
-  function recentRow(x, i) {
-    const cur = i === 0 ? ' cur' : '';
+  function recentRow(x, i, top) {
+    const go1 = i === 0 && top ? icon('right') : null;
     if (x.type === 'study') {
       const kind = x.hash.match(/[?&]b=([^&]+)/)?.[1] || '';
       const sid = x.hash.match(/#\/s\/([^?]+)/)?.[1];
       const sub = subjects.find((v) => v.id === sid);
-      return h('button', { class: 'hm-row' + cur, onclick: () => go(x.hash) },
+      return h('button', { class: 'hm-row', onclick: () => go(x.hash) },
         h('span', { class: 'hm-ri' }, icon(KIND_ICON[kind] || 'play')),
         h('span', { class: 'hm-tx' }, h('b', {}, x.label.replace(/\s*·\s*/g, ' ')), h('span', {}, sub ? `${sub.name}, 이어서 학습하기` : '이어서 학습하기')),
-        h('span', { class: 'hm-t' }, ago(x.at)));
+        h('span', { class: 'hm-t' }, ago(x.at)), go1);
     }
     const f = x.file;
-    return h('button', { class: 'hm-row' + cur, onclick: () => openFile(f) },
+    return h('button', { class: 'hm-row', onclick: () => openFile(f) },
       h('span', { class: 'hm-ri' }, icon('file')),
       h('span', { class: 'hm-tx' }, h('b', {}, fileTitle(f)), h('span', {}, f.subjects?.name || '')),
-      h('span', { class: 'hm-t' }, ago(x.at)));
+      h('span', { class: 'hm-t' }, ago(x.at)), go1);
   }
   loadRecent(12).then((list) => {
     recent = list;
     if (!list.length) { recentBox.replaceChildren(h('div', { class: 'hm-empty' }, '자료를 열거나 공부를 시작하면 여기에 보입니다')); return; }
-    recentBox.replaceChildren(...list.map(recentRow));
+    recentBox.replaceChildren(...list.map((x, i) => recentRow(x, i, true)));
     refit();
   }).catch(() => recentBox.replaceChildren(h('div', { class: 'hm-empty' }, '인터넷에 연결되면 보입니다')));
 
   function openRecentAll() {
-    const body2 = h('div', { class: 'hm-all' }, h('div', { class: 'hm-list free' }, recent.length ? recent.map(recentRow) : h('div', { class: 'hm-empty' }, '아직 본 자료가 없습니다')));
+    const body2 = h('div', { class: 'hm-all' }, h('div', { class: 'hm-list free' }, recent.length ? recent.map((x, i) => recentRow(x, i)) : h('div', { class: 'hm-empty' }, '아직 본 자료가 없습니다')));
     const favs = h('div', { class: 'hm-list free' });
     loadFavs().then((list) => {
       if (!list.length) return;
@@ -211,15 +211,17 @@ export function homeView(q) {
   function paintWeek() {
     if (!week) return;
     const max = Math.max(1, ...week.days.map((x) => x.n));
-    const diff = week.total - week.last;
+    const diff = week.total - week.lastSame;
     weekBox.replaceChildren(...[
       h('div', { class: 'hm-tot' }, h('b', {}, week.total.toLocaleString()), h('span', {}, '문제')),
-      h('div', { class: 'hm-cmp' }, week.last || week.total
-        ? (diff >= 0 ? ['지난주보다 ', h('em', {}, `${diff.toLocaleString()}문제`), ' 더 풀었어요'] : ['지난주보다 ', h('em', {}, `${(-diff).toLocaleString()}문제`), ' 덜 풀었어요'])
-        : '이번 주 첫 문제를 풀어 보세요'),
+      // 지난주 같은 요일까지와 비교. 이번 주가 아직 0이면 숨김
+      week.total ? h('div', { class: 'hm-cmp' }, !week.lastSame ? '이번 주도 좋은 출발이에요'
+        : diff > 0 ? ['지난주 이맘때보다 ', h('em', {}, `${diff.toLocaleString()}문제`), ' 더 풀었어요']
+        : diff < 0 ? ['지난주 이맘때보다 ', h('em', {}, `${(-diff).toLocaleString()}문제`), ' 덜 풀었어요']
+        : '지난주 이맘때와 같은 만큼 풀었어요') : null,
       h('div', { class: 'hm-bars' }, week.days.map((x, i) => h('div', { class: i === week.today ? 'on' : '' },
-        i === week.today && x.n ? h('b', { style: { bottom: `calc(${Math.max(6, (x.n / max) * 100)}% + 30px)` } }, String(x.n)) : null,
-        h('i', { style: { height: `${Math.max(6, (x.n / max) * 100)}%` } }),
+        i === week.today && x.n ? h('b', { style: { bottom: `calc((100% - 52px) * ${Math.max(.04, x.n / max)} + 32px)` } }, String(x.n)) : null,
+        h('i', { style: { height: `calc((100% - 52px) * ${Math.max(.04, x.n / max)})` } }),
         h('span', {}, DAY[i])))),
       streakBox()].filter(Boolean));
   }
