@@ -122,7 +122,7 @@ export function check(key, text, ctx = {}) {
     const CIRC = '①②③④⑤⑥⑦⑧⑨⑩';
     let lastExam = ctx.exam || '';
     raw.forEach((r, i) => {
-      const [exam, no, type, passage, question, choices, answer, explain, source, tag, accept] = r;
+      const [exam, no, type, passage, question, choices, answer, explain, source, tag, accept, fig] = r;
       if (!question && !answer) return;
       const ex = exam || lastExam;
       if (!ex) { errors.push(`${at(i)} : ${key === 'pred' ? '자료' : '시험'} 이름이 비어 있습니다`); return; }
@@ -146,7 +146,7 @@ export function check(key, text, ctx = {}) {
       if (key === 'pred' && t === 'essay') { warns.push(`${at(i)} : 예상문제는 서술형을 넣지 않아 단답으로 넣습니다`); t = 'short'; }
       const ex2 = key === 'pred' && source ? `${explain || ''}${explain ? '\n' : ''}근거 : ${source}` : (explain || '');
       rows.push({ exam: ex, no: no || '', type: t, passage: passage || '', question, choices: t === 'mc' ? cs : [], answer: a, explain: ex2, ai: key === 'pred' ? false : !/^기출/.test(source || ''),
-        tag: tag || '', accept: ['blank', 'short'].includes(t) ? String(accept || '').split('|').map((x) => x.trim()).filter(Boolean) : [] });
+        tag: tag || '', accept: ['blank', 'short'].includes(t) ? String(accept || '').split('|').map((x) => x.trim()).filter(Boolean) : [], fig: String(fig || '').trim() });
     });
   }
   if (raw.length && !rows.length && !errors.length) errors.push('읽을 수 있는 행이 없습니다. 칸 순서를 확인하세요');
@@ -305,12 +305,25 @@ export async function apply(rangeId, mode, parsed, { pool } = {}) {
     if (!parsed[qk]) continue;
     const exams = [...new Set(parsed[qk].map((r) => r.exam))];
     const del = (q) => (mode === 'replace' ? q : q.in('exam', exams));
+    // 이미 붙인 그림은 같은 시험, 같은 번호(없으면 같은 문제 글)면 그대로 이어 받음 (29 SQL 전이면 건너뜀)
+    const keep = new Map();
+    const kq = (e, no, q) => `${e}|${no || ''}|${no ? '' : q}`;
+    try {
+      const old = await del(sb.from('past_questions').select('exam,no,question,img').eq('range_id', rangeId).eq('kind', qk).neq('img', ''));
+      if (!old.error) for (const o of old.data || []) keep.set(kq(o.exam, o.no, o.question), o.img);
+    } catch { /* 그림 칸 없음 */ }
     let r = await del(sb.from('past_questions').delete().eq('range_id', rangeId).eq('kind', qk));
     if (r.error && qk === 'past') r = await del(sb.from('past_questions').delete().eq('range_id', rangeId));
     else if (r.error) throw new Error('예상문제를 넣으려면 23 SQL을 먼저 실행해야 합니다');
     ok(r);
     let s = mode === 'replace' ? -1 : await maxSort('past_questions');
-    const rows = parsed[qk].map((r) => ({ range_id: rangeId, ...(qk === 'pred' ? { kind: 'pred' } : {}), exam: r.exam, no: r.no, type: r.type, passage: r.passage, question: r.question, choices: r.choices, answer: r.answer, explain: r.explain, ai: r.ai, tag: r.tag, accept: r.accept, sort: ++s }));
-    for (const part of chunks(rows)) ok(await sb.from('past_questions').insert(part));
+    const rows = parsed[qk].map((r) => ({ range_id: rangeId, ...(qk === 'pred' ? { kind: 'pred' } : {}), exam: r.exam, no: r.no, type: r.type, passage: r.passage, question: r.question, choices: r.choices, answer: r.answer, explain: r.explain, ai: r.ai, tag: r.tag, accept: r.accept, sort: ++s,
+      fig: r.fig || '', img: keep.get(kq(r.exam, r.no, r.question)) || '' }));
+    for (const part of chunks(rows)) {
+      let w = await sb.from('past_questions').insert(part);
+      // 29 SQL 전이면 그림 칸 빼고 다시
+      if (w.error && /img|fig/.test(w.error.message || '')) w = await sb.from('past_questions').insert(part.map(({ fig, img, ...x }) => x));
+      ok(w);
+    }
   }
 }

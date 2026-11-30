@@ -1,5 +1,7 @@
 import { sb } from '../sb.js';
-import { h, icon, toast, seg, modal, busy, drawer } from '../ui.js';
+import { h, icon, toast, seg, modal, busy, drawer, popover } from '../ui.js';
+import { uploadImg, dropImgs, imgEl, zoomImg, preload } from '../data/images.js';
+import { openPdfCrop } from '../views/pdf-crop.js';
 import { fetchAll } from '../data/hanja.js';
 import { loadItems, saveItem, clearItems } from '../data/study.js';
 import { filesBlock } from './files.js';
@@ -216,12 +218,19 @@ export function pastBlock(ctx, el, mode = 'past') {
         h('span', { class: 'pq-chip' }, TYPE[q.type]),
         it.status ? h('span', { class: `pq-chip ${it.status}` }, it.status === 'ok' ? '맞음' : '틀림') : null,
         h('div', { class: 'sp' }),
+        ctx.canWrite ? h('button', { class: 'tool-ic sm', 'aria-label': '그림', title: '그림 넣기', onclick: (e) => figMenu(e.currentTarget, q) }, icon('image', 'icon s')) : null,
         h('button', { class: 'tool-ic sm', 'aria-label': '이전', disabled: pos === 0, onclick: () => move(-1) }, icon('back', 'icon s')),
         h('button', { class: 'tool-ic sm', 'aria-label': '다음', disabled: pos >= ids.length - 1, onclick: () => move(1) }, icon('right', 'icon s')));
       card.append(meta);
       if (q.tag) card.append(h('div', { class: 'pq-tag' }, icon('bookmark', 'icon s'), q.tag));
       if (q.passage) card.append(h('div', { class: 'pq-passage' }, q.passage));
+      // 그림 : 붙인 그림 / 아직 없으면 담당자에게 위치 안내
+      if (q.img) card.append(h('button', { class: 'pq-fig', 'aria-label': '그림 크게 보기', onclick: () => zoomImg(q.img) }, imgEl(q.img)));
+      else if (q.fig && ctx.canWrite) card.append(h('div', { class: 'pq-figneed' }, icon('image', 'icon s'), h('span', {}, h('b', {}, '그림이 필요한 문제'), ` ${q.fig}`),
+        h('button', { class: 'btn sm ink', onclick: () => attach(q, 'pdf') }, 'PDF에서 오리기')));
       card.append(h('div', { class: 'pq-q' }, q.question));
+      // 다음 문제 그림 미리 받기
+      preload(ids.slice(pos + 1, pos + 3).map((id) => byId.get(id)?.img));
 
       const ans = h('div', { class: 'pq-ans' });
       const act = h('div', { class: 'pq-act' });
@@ -348,6 +357,38 @@ export function pastBlock(ctx, el, mode = 'past') {
           h('label', { class: 'fld' }, h('span', {}, q.type === 'mc' ? '정답 번호 (여러 개면 2, 4)' : q.type === 'ox' ? '정답 (O 또는 X)' : '정답'), a),
           h('label', { class: 'fld' }, h('span', {}, '해설'), ex)),
         actions: [h('button', { class: 'btn ghost', onclick: () => m.close() }, '취소'), save] });
+    }
+    // ── 문제 그림 (담당자) ──
+    function figMenu(btn, q) {
+      const it = (ic, t, fn) => h('button', { class: 'pqm-i', onclick: () => { p.close(); fn(); } }, icon(ic, 'icon s'), t);
+      const p = popover(btn, h('div', { class: 'pqm' },
+        q.fig ? h('div', { class: 'pqm-h' }, `위치 : ${q.fig}`) : null,
+        it('file', 'PDF에서 오리기', () => attach(q, 'pdf')),
+        it('image', '사진 올리기', () => attach(q, 'photo')),
+        q.img ? it('trash', '그림 빼기', () => setImg(q, '')) : null), { align: 'right' });
+    }
+    async function attach(q, how) {
+      let blob = null;
+      if (how === 'pdf') blob = await openPdfCrop({ sub: ctx.subject, rangeId: ctx.range.id, hint: q.fig });
+      else blob = await new Promise((ok) => {
+        const inp = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { ok(inp.files?.[0] || null); inp.remove(); } });
+        document.body.append(inp); inp.click();
+        addEventListener('focus', () => setTimeout(() => { if (!inp.files?.length) { ok(null); inp.remove(); } }, 800), { once: true });
+      });
+      if (!blob) return;
+      const t = toast('그림을 올리는 중');
+      try { await setImg(q, await uploadImg(ctx.subject.id, blob)); }
+      catch (e) { toast(e.message || '그림을 올리지 못했습니다'); }
+      t?.close?.();
+    }
+    async function setImg(q, key) {
+      const old = q.img;
+      const { error } = await sb.from('past_questions').update({ img: key, updated_at: new Date().toISOString() }).eq('id', q.id);
+      if (error) { if (key) dropImgs([key]); toast(/img/.test(error.message || '') ? '그림을 넣으려면 29 SQL을 먼저 실행해야 합니다' : '저장하지 못했습니다'); return; }
+      q.img = key;
+      if (old && old !== key) dropImgs([old]);
+      toast(key ? '그림을 넣었습니다' : '그림을 뺐습니다');
+      render();
     }
     async function confirmAi(q) {
       const { error } = await sb.from('past_questions').update({ ai: false, updated_at: new Date().toISOString() }).eq('id', q.id);

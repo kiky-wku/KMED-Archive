@@ -189,8 +189,8 @@ function previewTable(k, rows) {  // eslint-disable-line no-param-reassign
     um: [['unit', '단원'], ['sentence', '원문'], ['cards', '카드'], ['orders', '순서'], ['translation', '해석']],
     flash: [['deck', '묶음'], ['front', '앞면'], ['back', '뒷면'], ['hint', '암기법']],
     occ: [['deck', '묶음'], ['klabel', '형식'], ['title', '그림'], ['where', '위치'], ['names', '이름']],
-    past: [['exam', '시험'], ['no', '번호'], ['tlabel', '형식'], ['tag', '단원'], ['question', '문제'], ['answer', '정답'], ['src', '근거']],
-    pred: [['exam', '자료'], ['no', '번호'], ['tlabel', '형식'], ['tag', '단원'], ['question', '문제'], ['answer', '정답']],
+    past: [['exam', '시험'], ['no', '번호'], ['tlabel', '형식'], ['tag', '단원'], ['question', '문제'], ['answer', '정답'], ['src', '근거'], ['fig', '그림']],
+    pred: [['exam', '자료'], ['no', '번호'], ['tlabel', '형식'], ['tag', '단원'], ['question', '문제'], ['answer', '정답'], ['fig', '그림']],
   }[k];
   if (k === 'occ') rows = rows.map((r) => ({ ...r, klabel: r.kind === 'whole' ? '그림 전체' : '가리기', where: [r.file, r.page ? `${r.page}장` : ''].filter(Boolean).join(' '), names: r.names.join(', ') }));
   if (k === 'past' || k === 'pred') rows = rows.map((r) => ({ ...r, tlabel: { mc: '객관식', ox: 'OX', blank: '빈칸', short: '단답', essay: '서술' }[r.type], src: r.ai ? 'AI' : '기출' }));
