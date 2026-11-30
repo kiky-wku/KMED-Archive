@@ -89,7 +89,7 @@ export function homeView(q) {
       sec('hm-recent', h('h2', {}, '최근 본 자료'), iconBtn('right', '최근 본 자료 전체', () => openRecentAll()), recentBox),
       sec('hm-wk', h('h2', {}, '이번 주 학습 현황'), iconBtn('right', '내 학습', () => go('#/stats')), weekBox),
       h('div', { class: 'hm-side' },
-        sec('hm-plan', h('h2', {}, '다가오는 일정'), iconBtn('pen', '일정 고치기', () => openPlan(g, s, subjects, refreshPlan)), evBox),
+        sec('hm-plan', h('h2', {}, '다가오는 일정'), h('span', { class: 'hm-btns' }, iconBtn('pen', '일정 고치기', () => openPlan(g, s, subjects, refreshPlan)), iconBtn('right', '일정 전체 보기', () => openPlanAll())), evBox),
         sec('hm-news', h('h2', {}, '새 소식'), iconBtn('bell', '알림', () => openNotifs()), newsBox))));
 
   // 목록은 칸 높이에 통째로 들어가는 줄만 보여 줌
@@ -113,23 +113,37 @@ export function homeView(q) {
     for (const sub of list) for (const r of sub.ranges) if (r.exam_at && dDays(r.exam_at) >= 0) out.push({ major: true, sub, range: r, at: r.exam_at });
     return out;
   }
+  const planAll = () => [...examsOf(subjects), ...events.map((e) => ({ ev: e, at: e.at }))].sort((a, b) => new Date(a.at) - new Date(b.at));
+  function evRow(x, hot) {
+    const d = new Date(x.at); const n = dDays(x.at);
+    const title = x.major ? x.sub.name : x.ev.title;
+    const kind = x.major ? `${/^(중간|기말)$/.test(x.range.name) ? `${x.range.name}고사` : `${x.range.name} 시험`}`
+      : `${x.ev.scope === 'grade' ? '학과 ' : ''}${{ exam: '시험', task: '과제', etc: '일정' }[x.ev.kind]}`;
+    return h('div', { class: 'hm-row hm-evr' + (hot ? ' hot' : '') },
+      h('span', { class: 'hm-dt' }, h('b', {}, String(d.getDate())), h('span', {}, `${d.getMonth() + 1}월 ${DAY[d.getDay()]}`)),
+      h('span', { class: 'hm-tx' }, h('b', {}, title), h('span', {}, `${kind}, ${hm(x.at)}`)),
+      h('span', { class: 'hm-left' }, n === 0 ? 'D-DAY' : `D-${n}`));
+  }
+  // 전체 보기 : 달별로 묶어서 모두
+  function openPlanAll() {
+    const all = planAll();
+    const body = h('div', { class: 'hm-all' });
+    if (!all.length) body.append(h('div', { class: 'hm-empty' }, '다가오는 일정이 없습니다'));
+    let mon = -1, list = null;
+    all.forEach((x, i) => {
+      const d = new Date(x.at);
+      if (d.getMonth() !== mon) { mon = d.getMonth(); list = h('div', { class: 'hm-list free' }); body.append(h('h3', { class: 'hm-h3' }, `${mon + 1}월`), list); }
+      list.append(evRow(x, i === 0));
+    });
+    modal({ title: '다가오는 일정', body });
+  }
   function paintPlan() {
-    const all = [...examsOf(subjects), ...events.map((e) => ({ ev: e, at: e.at }))].sort((a, b) => new Date(a.at) - new Date(b.at));
+    const all = planAll();
     if (!all.length) {
       evBox.replaceChildren(h('button', { class: 'hm-empty', onclick: () => openPlan(g, s, subjects, refreshPlan) }, '시험이나 과제를 넣어 두면 여기에 보입니다'));
       return;
     }
-    evBox.replaceChildren(...all.map((x, i) => {
-      const d = new Date(x.at); const n = dDays(x.at);
-      const title = x.major ? x.sub.name : x.ev.title;
-      const kind = x.major ? `${/^(중간|기말)$/.test(x.range.name) ? `${x.range.name}고사` : `${x.range.name} 시험`}`
-        : `${x.ev.scope === 'grade' ? '학과 ' : ''}${{ exam: '시험', task: '과제', etc: '일정' }[x.ev.kind]}`;
-      const left = n === 0 ? 'D-DAY' : `D-${n}`;
-      return h('div', { class: 'hm-row hm-evr' + (i === 0 ? ' hot' : '') },
-        h('span', { class: 'hm-dt' }, h('b', {}, String(d.getDate())), h('span', {}, `${d.getMonth() + 1}월 ${DAY[d.getDay()]}`)),
-        h('span', { class: 'hm-tx' }, h('b', {}, title), h('span', {}, `${kind}, ${hm(x.at)}`)),
-        h('span', { class: 'hm-left' }, left));
-    }));
+    evBox.replaceChildren(...all.map((x, i) => evRow(x, i === 0)));
     refit();
   }
   async function refreshPlan() {
