@@ -2,11 +2,13 @@ import { sb } from '../sb.js';
 import { S } from '../app.js';
 import { loadCards, uniqueCards, loadProgress, readingText } from './hanja.js';
 import { loadJung, loadSentences, loadFlashAll, loadItems } from './study.js';
+import { fetchAll } from './hanja.js';
 
 // ─────────────────────────────────────────────
 // 학습 통계 : 과목 · 범위별로 맞음 / 틀림 / 안 푼 것
 // ─────────────────────────────────────────────
-export const STAT_KINDS = ['hanja_r', 'hanja_h', 'jung_translate', 'um_order', 'flash'];
+// 자료 탭(summary)이 있는 과목은 기출, 예상문제 탭이 붙으니 통계 대상
+export const STAT_KINDS = ['hanja_r', 'hanja_h', 'jung_translate', 'um_order', 'flash', 'summary', 'past', 'pred'];
 export const hasStats = (kinds) => kinds.some((k) => STAT_KINDS.includes(k));
 
 const part = (key, label, tab, ids, st, qa) => {
@@ -52,8 +54,23 @@ export async function rangeStats(sub, range) {
       if (ids.some((id) => b.get(id)?.status)) parts.push(part('flash_b', '플래시카드 뒷면 먼저', 'flash', ids, (id) => b.get(id)?.status, (id) => ({ q: by.get(id).back, a: by.get(id).front })));
     }));
   }
+  // 기출, 예상문제 : 문제가 들어 있을 때만
+  if (kinds.includes('summary') || kinds.includes('past') || kinds.includes('pred')) {
+    const ans = (q) => (q.type === 'mc' ? (q.choices || [])[(parseInt(q.answer, 10) || 0) - 1] || q.answer : q.type === 'ox' ? q.answer : q.answer);
+    jobs.push(fetchAll(() => sb.from('past_questions').select('id,kind,question,choices,answer,type').eq('range_id', range.id).order('sort'))
+      .catch(() => fetchAll(() => sb.from('past_questions').select('id,question,choices,answer,type').eq('range_id', range.id).order('sort')).catch(() => []))
+      .then(async (qs) => {
+        for (const [qk, label] of [['past', '기출문제'], ['pred', '예상문제']]) {
+          const list = qs.filter((q) => (q.kind || 'past') === qk);
+          if (!list.length) continue;
+          const items = await loadItems(qk);
+          const by = new Map(list.map((q) => [q.id, q]));
+          parts.push(part(qk, label, qk, list.map((q) => q.id), (id) => items.get(id)?.status, (id) => ({ q: by.get(id).question, a: ans(by.get(id)) })));
+        }
+      }));
+  }
   await Promise.all(jobs);
-  const order = ['jung', 'hanja_r', 'hanja_h', 'um', 'flash_f', 'flash_b'];
+  const order = ['jung', 'hanja_r', 'hanja_h', 'um', 'flash_f', 'flash_b', 'past', 'pred'];
   parts.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
   return parts;
 }

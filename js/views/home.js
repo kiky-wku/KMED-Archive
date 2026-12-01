@@ -9,7 +9,7 @@ import { openComments } from './comments.js';
 import { savedFile } from '../data/offline.js';
 import { bellButton, openSuggest, openNotifs } from './reports.js';
 import { listNotifs, markRead, onNotifChange } from '../data/reports.js';
-import { loadSubjects, loadProgress, loadEvents, addEvent, updateEvent, deleteEvent, setExam, loadRecent, loadWeek } from '../data/home.js';
+import { loadSubjects, loadExamProgress, loadEvents, addEvent, updateEvent, deleteEvent, setExam, loadRecent, loadWeek } from '../data/home.js';
 
 // ─────────────────────────────────────────────
 // 홈 : 인사 + 찾기 / 과목 / 최근 본 자료, 이번 주 학습 / 다가오는 일정, 새 소식
@@ -148,7 +148,7 @@ export function homeView(q) {
       .sort((a, b) => (a.nx ? new Date(a.nx.exam_at) : Infinity) - (b.nx ? new Date(b.nx.exam_at) : Infinity) || a.i - b.i);
     rail.replaceChildren(...ord.map(({ sub, nx }, i) => {
       const p = prog.get(sub.id);
-      const pct = p && p.total ? Math.round((p.ok / p.total) * 100) : null;
+      const pct = p ? p.pct : null;
       const n = nx ? dDays(nx.exam_at) : null;
       const sub2 = nx ? `${nx.name} ${n === 0 ? 'D-DAY' : `D-${n}`}` : sub.ranges.map((r) => r.name).join(', ');
       return h('button', { class: 'hm-card', style: { animationDelay: `${i * 0.035}s` }, onclick: () => go(`#/s/${sub.id}`) },
@@ -163,7 +163,9 @@ export function homeView(q) {
   (async () => {
     try { subjects = await loadSubjects(g, s); } catch { subjects = []; }
     paintSubjects(new Map());
-    const [prog, evs] = await Promise.all([loadProgress(subjects.map((x) => x.id)), loadEvents(g)]);
+    // 지금 시험 범위 : 가장 가까운 시험이 있는 범위, 없으면 마지막 범위(기말 쪽)
+    const cur = (sub) => sub.ranges.filter((r) => r.exam_at && dDays(r.exam_at) >= 0).sort((a, b) => new Date(a.exam_at) - new Date(b.exam_at))[0] || sub.ranges[sub.ranges.length - 1];
+    const [prog, evs] = await Promise.all([loadExamProgress(subjects, cur), loadEvents(g)]);
     events = evs;
     paintSubjects(prog); paintPlan(); paintWeek();
   })();

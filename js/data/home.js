@@ -7,13 +7,29 @@ import { S } from '../app.js';
 
 // 학기 과목 + 범위(시험 날짜 포함)
 export async function loadSubjects(g, s) {
-  let r = await sb.from('subjects').select('id,name,sort,icon,ranges(id,name,sort,exam_at),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
-  if (r.error) r = await sb.from('subjects').select('id,name,sort,icon,ranges(id,name,sort),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
+  let r = await sb.from('subjects').select('id,name,sort,icon,progress_pool,ranges(id,name,sort,exam_at),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
+  if (r.error) r = await sb.from('subjects').select('id,name,sort,icon,progress_pool,ranges(id,name,sort),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
   if (r.error) throw r.error;
   return (r.data || []).map((x) => ({ ...x, ranges: (x.ranges || []).sort((a, b) => a.sort - b.sort) }));
 }
 
-// 과목별 진도 : Map(subject_id → { total, ok, q_ok, q_no })
+// 과목별 진도 : 지금 시험 범위(가장 가까운 시험, 없으면 마지막 범위)의 통계 탭 '진도'와 같은 값
+//  Map(subject_id → { pct, range })
+export async function loadExamProgress(list, rangeOf) {
+  const { rangeStats, sumParts } = await import('./stats.js');
+  const out = new Map();
+  await Promise.all(list.map(async (sub) => {
+    const range = rangeOf(sub);
+    if (!range) return;
+    try {
+      const s = sumParts(await rangeStats(sub, range));
+      if (s.total) out.set(sub.id, { pct: Math.round(((s.ok + s.no) / s.total) * 100), range });
+    } catch { /* 이 과목만 빼고 */ }
+  }));
+  return out;
+}
+
+// (예전) 과목 전체 진도 : Map(subject_id → { total, ok, q_ok, q_no })
 export async function loadProgress(ids) {
   if (!ids.length) return new Map();
   const { data, error } = await sb.rpc('home_progress', { p_subjects: ids });
