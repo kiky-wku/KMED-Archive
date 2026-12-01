@@ -301,24 +301,39 @@ export async function apply(rangeId, mode, parsed, { pool } = {}) {
     for (const part of chunks(ins)) ok(await sb.from('occ_sets').insert(part));
   }
   // 기출과 예상문제는 같은 표 (kind 로 구분, 23 SQL 전이면 kind 칸이 없음)
+  //  추가하기 : 지금 있는 문제는 그대로 두고 붙여넣은 문제를 더함.
+  //            같은 시험(자료)의 같은 번호(번호가 없으면 같은 문제 글)만 새것으로 바꿈
+  //  전부 바꾸기 : 범위의 문제를 모두 지우고 새로
   for (const qk of ['past', 'pred']) {
     if (!parsed[qk]) continue;
-    const exams = [...new Set(parsed[qk].map((r) => r.exam))];
-    const del = (q) => (mode === 'replace' ? q : q.in('exam', exams));
-    // 이미 붙인 그림은 같은 시험, 같은 번호(없으면 같은 문제 글)면 그대로 이어 받음 (29 SQL 전이면 건너뜀)
-    const keep = new Map();
-    const kq = (e, no, q) => `${e}|${no || ''}|${no ? '' : q}`;
-    try {
-      const old = await del(sb.from('past_questions').select('exam,no,question,img').eq('range_id', rangeId).eq('kind', qk).neq('img', ''));
-      if (!old.error) for (const o of old.data || []) keep.set(kq(o.exam, o.no, o.question), o.img);
-    } catch { /* 그림 칸 없음 */ }
-    let r = await del(sb.from('past_questions').delete().eq('range_id', rangeId).eq('kind', qk));
-    if (r.error && qk === 'past') r = await del(sb.from('past_questions').delete().eq('range_id', rangeId));
-    else if (r.error) throw new Error('예상문제를 넣으려면 23 SQL을 먼저 실행해야 합니다');
-    ok(r);
-    let s = mode === 'replace' ? -1 : await maxSort('past_questions');
-    const rows = parsed[qk].map((r) => ({ range_id: rangeId, ...(qk === 'pred' ? { kind: 'pred' } : {}), exam: r.exam, no: r.no, type: r.type, passage: r.passage, question: r.question, choices: r.choices, answer: r.answer, explain: r.explain, ai: r.ai, tag: r.tag, accept: r.accept, sort: ++s,
-      fig: r.fig || '', img: keep.get(kq(r.exam, r.no, r.question)) || '' }));
+    const kq = (e, no, q) => `${String(e || '').trim()}|${String(no || '').trim()}|${String(no || '').trim() ? '' : String(q || '').trim()}`;
+    // 지금 있는 문제 (그림, 순서 이어 받기용)
+    let olds = [];
+    {
+      let r = await sb.from('past_questions').select('id,exam,no,question,img,sort').eq('range_id', rangeId).eq('kind', qk);
+      if (r.error && /img/.test(r.error.message || '')) r = await sb.from('past_questions').select('id,exam,no,question,sort').eq('range_id', rangeId).eq('kind', qk);
+      if (r.error && qk === 'past') r = await sb.from('past_questions').select('id,exam,no,question,sort').eq('range_id', rangeId);
+      else if (r.error) throw new Error('예상문제를 넣으려면 23 SQL을 먼저 실행해야 합니다');
+      olds = r.data || [];
+    }
+    const byKey = new Map(olds.map((o) => [kq(o.exam, o.no, o.question), o]));
+    const hit = new Map();   // 새 문제 키 → 바뀔 예전 문제
+    if (mode === 'replace') {
+      for (const o of olds) if (o.img) hit.set(kq(o.exam, o.no, o.question), o);
+      let r = await sb.from('past_questions').delete().eq('range_id', rangeId).eq('kind', qk);
+      if (r.error && qk === 'past') r = await sb.from('past_questions').delete().eq('range_id', rangeId);
+      ok(r);
+    } else {
+      for (const r of parsed[qk]) { const o = byKey.get(kq(r.exam, r.no, r.question)); if (o) hit.set(kq(r.exam, r.no, r.question), o); }
+      const ids = [...new Set([...hit.values()].map((o) => o.id))];
+      for (let k = 0; k < ids.length; k += 200) ok(await sb.from('past_questions').delete().in('id', ids.slice(k, k + 200)));
+    }
+    let s = mode === 'replace' ? -1 : olds.reduce((m, o) => Math.max(m, o.sort ?? -1), -1);
+    const rows = parsed[qk].map((r) => {
+      const o = hit.get(kq(r.exam, r.no, r.question));
+      return { range_id: rangeId, ...(qk === 'pred' ? { kind: 'pred' } : {}), exam: r.exam, no: r.no, type: r.type, passage: r.passage, question: r.question, choices: r.choices, answer: r.answer, explain: r.explain, ai: r.ai, tag: r.tag, accept: r.accept,
+        sort: mode !== 'replace' && o ? o.sort : ++s, fig: r.fig || '', img: o?.img || '' };
+    });
     for (const part of chunks(rows)) {
       let w = await sb.from('past_questions').insert(part);
       // 29 SQL 전이면 그림 칸 빼고 다시
