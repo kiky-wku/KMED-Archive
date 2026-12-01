@@ -322,16 +322,26 @@ export function pastBlock(ctx, el, mode = 'past') {
           no ? h('button', { class: 'btn ink', onclick: () => { off(); quiz(exam, true); } }, `틀린 ${no}개 다시`) : null,
           h('button', { class: 'btn ghost', onclick: () => { off(); show(); } }, '목록으로'))));
     }
-    // 키보드 : 1~9 보기, O X, Enter 정답 확인 · 다음, ← → 이동 또는 채점
+    // 키보드 : 1~9 보기, O X, Enter 정답 확인, 다음, ← → 이동 또는 채점
+    //  정답이 펼쳐진 뒤에는 답안 칸에 커서가 있어도 ← → 는 칸 안에서 움직이지 않고 틀림, 맞음 (채점 끝났으면 이전, 다음 문제)
     const onKey = (e) => {
       if (document.querySelector('.modal-wrap, .drawer.on, .ds-wrap.on, .pop')) return;
       const tag = (e.target.tagName || '').toUpperCase();
-      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+      if (tag === 'TEXTAREA' || tag === 'INPUT') {
+        if (revealed && !e.isComposing && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+          e.preventDefault(); e.target.blur();
+          const g = stage.querySelector(e.key === 'ArrowLeft' ? '.pq-g.no' : '.pq-g.ok');
+          if (g) g.click(); else move(e.key === 'ArrowLeft' ? -1 : 1);
+        }
+        return;
+      }
       const q = byId.get(ids[pos]); const card = stage.querySelector('.pq-card');
       if (!q || !card) return;
       const selfGrade = revealed && !AUTO.has(q.type) && stage.querySelector('.pq-g');
+      // 한글 자판이어도 O X 로 (ㅐ ㅌ)
+      const OX = e.code === 'KeyO' || /^[oOㅐ]$/.test(e.key) ? 'O' : e.code === 'KeyX' || /^[xXㅌ]$/.test(e.key) ? 'X' : null;
       if (/^[1-9]$/.test(e.key) && q.type === 'mc') { e.preventDefault(); card.pick?.(Number(e.key) - 1); }
-      else if (q.type === 'ox' && /^[oOxX]$/.test(e.key)) { e.preventDefault(); card.pick?.(e.key.toUpperCase() === 'O' ? 0 : 1); }
+      else if (q.type === 'ox' && OX) { e.preventDefault(); card.pick?.(OX === 'O' ? 0 : 1); }
       else if (e.key === 'ArrowDown' && !revealed && !AUTO.has(q.type)) { e.preventDefault(); stage.reveal?.(); }
       else if (e.key === 'Enter') { e.preventDefault(); if (revealed) stage.querySelector('.pq-next')?.click(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (selfGrade) stage.querySelector('.pq-g.no').click(); else move(-1); }
