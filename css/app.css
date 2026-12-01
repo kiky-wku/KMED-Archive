@@ -1244,6 +1244,12 @@ html.pv-open,html.pv-open body{overflow:hidden}
 .es-f input:focus,.es-f textarea:focus{border-color:var(--blue)}
 .es-line{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--surface2)}
 .es-ln{font-size:13px;font-weight:700;color:var(--sub)}
+.es-grid-h{grid-template-columns:96px 1fr 1fr}
+.es-chf input{font-size:22px;font-weight:600;text-align:center;padding:5px 8px}
+.es-chx{display:flex;flex-direction:column;gap:6px;margin:10px 2px 2px}
+.es-chx[hidden],.es-chk[hidden]{display:none}
+.es-chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer}
+.es-chk input{width:16px;height:16px;accent-color:var(--blue);margin:0}
 .es-note{margin:-4px 2px 0;font-size:13px;color:var(--sub);font-weight:600}
 .es-foot{display:flex;align-items:center;gap:8px}
 .es-foot .sp{flex:1}
@@ -1251,7 +1257,7 @@ html.pv-open,html.pv-open body{overflow:hidden}
 .es-foot .btn.danger.armed{background:var(--red);color:#fff}
 .es-more{padding:12px;font-size:15px;font-weight:700;color:var(--sub)}
 .rp-btn.rp-go{background:var(--blue-soft);color:var(--blue);margin-right:auto}
-@media (max-width:640px){.es-grid{grid-template-columns:1fr}.es-add span{display:none}.es-add{width:44px;padding:0}}
+@media (max-width:640px){.es-grid,.es-grid-h{grid-template-columns:1fr}.es-add span{display:none}.es-add{width:44px;padding:0}}
 /* ---------- 설정 ---------- */
 .stg{width:min(640px,100%);margin:0 auto;display:flex;flex-direction:column;gap:22px}
 .st-sec{animation:rise .35s var(--ease) both}

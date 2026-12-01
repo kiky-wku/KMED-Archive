@@ -289,10 +289,42 @@ export function openEditSheet({ sub, range, pool, kind: k0, query = '', onDone }
       };
     } else if (kind === 'hanja') {
       const same = items.filter((x) => x.ch === it.ch).length;
-      const f = { reading: field('훈음', it.reading, { ph: '여러 개면 / 로 나눕니다' }), hint: field('암기법', hints.get(it.ch), { area: true, ph: '없으면 비워 둡니다' }) };
-      box.append(h('div', { class: 'es-grid' }, f.reading, f.hint),
+      const f = { ch: field('한자', it.ch), reading: field('훈음', it.reading, { ph: '여러 개면 / 로 나눕니다' }), hint: field('암기법', hints.get(it.ch), { area: true, ph: '없으면 비워 둡니다' }) };
+      f.ch.classList.add('es-chf'); f.ch.inp.maxLength = 4;
+      // 글자를 바꾸면 : 같은 글자 카드 · 다른 탭(해석 · 문장)에서도 같이 바꿀지
+      const allChk = h('input', { type: 'checkbox', checked: true });
+      const tabChk = h('input', { type: 'checkbox', checked: true });
+      const allRow = h('label', { class: 'es-chk' }, allChk, h('span', {}));
+      const tabRow = h('label', { class: 'es-chk' }, tabChk, h('span', {}));
+      const chBox = h('div', { class: 'es-chx', hidden: true }, allRow, tabRow);
+      let others = null;   // 다른 탭에 old 글자가 들어간 행 { jung, um }
+      async function scanOthers() {
+        if (others) return others;
+        const rid = range.id; const c = it.ch;
+        const [jl, us] = await Promise.all([
+          fetchAll(() => sb.from('jung_lines').select('id,hanja,translation,notes').eq('range_id', rid)).catch(() => []),
+          fetchAll(() => sb.from('um_sentences').select('id,sentence,cards,translation,source').eq('range_id', rid)).catch(() => []),
+        ]);
+        const has = (v) => (Array.isArray(v) ? v.some((x) => String(x).includes(c)) : String(v ?? '').includes(c));
+        others = { jung: jl.filter((r) => has(r.hanja) || has(r.translation) || has(r.notes)), um: us.filter((r) => has(r.sentence) || has(r.cards) || has(r.translation) || has(r.source)) };
+        return others;
+      }
+      async function paintCh() {
+        const nc = f.ch.inp.value.trim();
+        if (!nc || nc === it.ch) { chBox.hidden = true; return; }
+        allRow.hidden = same < 2;
+        allRow.lastChild.textContent = `이 범위의 ${it.ch} 카드 ${same}개 모두 ${nc}(으)로`;
+        const o = await scanOthers();
+        if (f.ch.inp.value.trim() !== nc) return;
+        const n = o.jung.length + o.um.length;
+        tabRow.hidden = !n;
+        tabRow.lastChild.textContent = `다른 탭에서도 ${it.ch} → ${nc} 바꾸기 (${[o.jung.length ? `해석 ${o.jung.length}줄` : '', o.um.length ? `문장 ${o.um.length}개` : ''].filter(Boolean).join(', ')})`;
+        chBox.hidden = allRow.hidden && tabRow.hidden;
+      }
+      let ct = 0; f.ch.inp.addEventListener('input', () => { clearTimeout(ct); ct = setTimeout(paintCh, 150); });
+      box.append(h('div', { class: 'es-grid es-grid-h' }, f.ch, f.reading, f.hint), chBox,
         h('p', { class: 'es-note' }, same > 1 ? `암기법은 ${it.ch} 글자 전체(${same}곳)에 같이 보입니다` : '암기법은 같은 글자를 쓰는 과목에 같이 보입니다'));
-      get = () => ({ reading: f.reading.inp.value.trim(), hint: f.hint.inp.value.trim() });
+      get = () => ({ ch: f.ch.inp.value.trim(), reading: f.reading.inp.value.trim(), hint: f.hint.inp.value.trim(), all: same > 1 && allChk.checked, tabs: tabChk.checked, scan: scanOthers });
     } else if (kind === 'jung') {
       const hint = field('암기법', it.lines.find((l) => l.hint)?.hint, { area: true, ph: '없으면 비워 둡니다' });
       const lines = it.lines.map((l, i) => {
@@ -333,6 +365,10 @@ export function openEditSheet({ sub, range, pool, kind: k0, query = '', onDone }
         if (v.cards.length !== v.orders.length) { toast(`카드 ${v.cards.length}개, 순서 ${v.orders.length}개로 개수가 다릅니다`); shake(box); return; }
         if (v.orders.some((n) => !Number.isInteger(n) || n < 1)) { toast('순서는 1 이상의 숫자로 적어주세요'); shake(box); return; }
       }
+      if (kind === 'hanja') {
+        if (!v.ch) { toast('한자를 적어주세요'); shake(box); return; }
+        if ([...v.ch].length !== 1) { toast('한자는 한 글자만 적어주세요'); shake(box); return; }
+      }
       saveBtn.disabled = true;
       try {
         if (kind === 'flash') {
@@ -343,11 +379,29 @@ export function openEditSheet({ sub, range, pool, kind: k0, query = '', onDone }
           if (gone.length) dropImgs(gone);
         }
         else if (kind === 'hanja') {
+          const oc = it.ch; const nc = v.ch;
+          if (nc !== oc) {
+            // 1) 한자 카드 : 이 카드만, 또는 이 범위의 같은 글자 전부
+            if (v.all) ok(await sb.from('hanja_cards').update({ ch: nc }).eq('range_id', range.id).eq('ch', oc));
+            else ok(await sb.from('hanja_cards').update({ ch: nc }).eq('id', it.id));
+            (v.all ? items.filter((x) => x.ch === oc) : [it]).forEach((x) => { x.ch = nc; });
+            // 2) 다른 탭 : 해석 · 문장 글에 들어간 글자도 같이
+            if (v.tabs) {
+              const o = await v.scan();
+              const rep = (t) => String(t ?? '').split(oc).join(nc);
+              for (const r of o.jung) ok(await sb.from('jung_lines').update({ hanja: rep(r.hanja), translation: rep(r.translation), notes: (r.notes || []).map(rep) }).eq('id', r.id));
+              for (const r of o.um) ok(await sb.from('um_sentences').update({ sentence: rep(r.sentence), cards: (r.cards || []).map(rep), translation: rep(r.translation), source: rep(r.source) }).eq('id', r.id));
+              resetStudyCaches();
+            }
+          }
           if (v.reading !== it.reading) { ok(await sb.from('hanja_cards').update({ reading: v.reading }).eq('id', it.id)); it.reading = v.reading; }
-          if (v.hint !== (hints.get(it.ch) || '')) {
-            if (v.hint) ok(await sb.from('hanja_hints').upsert({ pool, ch: it.ch, hint: v.hint, updated_at: new Date().toISOString() }, { onConflict: 'pool,ch' }));
-            else ok(await sb.from('hanja_hints').delete().eq('pool', pool).eq('ch', it.ch));
-            hints.set(it.ch, v.hint);
+          // 암기법은 글자 기준. 글자를 바꿨는데 암기법 칸을 안 건드렸으면 : 새 글자에 이미 있는 건 그대로, 없으면 옛 글자 것을 옮겨 적음
+          const oldHint = hints.get(oc) || ''; const newHint = hints.get(nc) || '';
+          const want = nc !== oc && v.hint === oldHint ? newHint || oldHint : v.hint;
+          if (want !== newHint) {
+            if (want) ok(await sb.from('hanja_hints').upsert({ pool, ch: nc, hint: want, updated_at: new Date().toISOString() }, { onConflict: 'pool,ch' }));
+            else ok(await sb.from('hanja_hints').delete().eq('pool', pool).eq('ch', nc));
+            hints.set(nc, want);
           }
         } else if (kind === 'jung') {
           for (const [i, ln] of v.lines.entries()) {
