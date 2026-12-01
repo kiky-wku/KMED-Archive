@@ -21,7 +21,7 @@ const COLORS = ['#191F28', '#E5484D', '#3182F6', '#16A34A'];
 const HL = ['#FFE066', '#9BE7B5', '#A5D8FF', '#FFB3C7'];
 const ZMIN = 0.5; const ZMAX = 4;
 // 굵기 : 화면 폭 1000 기준 px (슬라이더로 조절)
-const RANGE = { pen: [1, 14, 2.8], hl: [6, 50, 22], er: [6, 60, 20], tx: [8, 48, 16] };
+const RANGE = { pen: [0.4, 14, 1], hl: [6, 50, 22], er: [6, 60, 20], tx: [8, 48, 16] };
 const TXCOLORS = ['#191F28', '#E5484D', '#3182F6', '#16A34A', '#F59E0B', '#8B5CF6'];
 const FONT = '"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 
@@ -35,7 +35,8 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
   try { Object.assign(TXDEF, JSON.parse(localStorage.getItem('kmed:pv-text') || '{}')); } catch { /* 무시 */ }
   const txt = { ...TXDEF };
   let ed = null; // 지금 쓰는 텍스트 상자
-  try { const v = JSON.parse(localStorage.getItem('kmed:pv-size2') || '{}'); ['pen', 'hl', 'er'].forEach((k) => { if (typeof v[k] === 'number') size[k] = v[k]; }); } catch { /* 무시 */ }
+  // 펜 기본 굵기를 1.0 으로 바꾸면서 펜 값만 새로 시작 (형광펜, 지우개는 예전 값 이어 받음)
+  try { const v = JSON.parse(localStorage.getItem('kmed:pv-size3') || localStorage.getItem('kmed:pv-size2') || '{}'); const fresh = !localStorage.getItem('kmed:pv-size3'); ['pen', 'hl', 'er'].forEach((k) => { if (typeof v[k] === 'number' && !(fresh && k === 'pen')) size[k] = v[k]; }); } catch { /* 무시 */ }
   let doc = null; let alive = true;
   let editing = false;                                           // 기본은 읽기 모드
   let handDraw = localStorage.getItem('kmed:pv-hand') === '1';   // 손으로 그리기
@@ -179,16 +180,16 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
       val.textContent = Math.round(size[t] * 10) / 10;
     };
     const step = (d) => { size[t] = Math.max(lo, Math.min(hi, Math.round((size[t] + d) * 10) / 10)); input.value = size[t]; save(); };
-    const save = () => { try { localStorage.setItem('kmed:pv-size2', JSON.stringify(size)); } catch { /* 무시 */ } paint(); paintTools(); };
+    const save = () => { try { localStorage.setItem('kmed:pv-size3', JSON.stringify(size)); } catch { /* 무시 */ } paint(); paintTools(); };
     input.addEventListener('input', () => { size[t] = +input.value; save(); });
     paint();
     popover(sizes, h('div', { class: 'sz-pop' },
       h('div', { class: 'sz-head' }, h('span', {}, t === 'hl' ? '형광펜 굵기' : t === 'er' ? '지우개 크기' : '펜 굵기'), val),
       prev,
       h('div', { class: 'sz-row' },
-        h('button', { class: 'pv-t', 'aria-label': '가늘게', onclick: () => step(t === 'pen' ? -0.4 : -2) }, icon('minus')),
+        h('button', { class: 'pv-t', 'aria-label': '가늘게', onclick: () => step(t === 'pen' ? -0.2 : -2) }, icon('minus')),
         input,
-        h('button', { class: 'pv-t', 'aria-label': '굵게', onclick: () => step(t === 'pen' ? 0.4 : 2) }, icon('plus')))), { width: 280 });
+        h('button', { class: 'pv-t', 'aria-label': '굵게', onclick: () => step(t === 'pen' ? 0.2 : 2) }, icon('plus')))), { width: 280 });
   }
 
   function openTextSize() {
@@ -239,6 +240,7 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
       root.classList.add('ready');
       pageInfo.textContent = `1 / ${doc.numPages}`;
       paintMarks();
+      restorePos();
     } catch (e) {
       loading.replaceChildren(h('div', { class: 'pv-err' }, e.message || 'PDF를 열 수 없습니다'));
     }
@@ -766,6 +768,29 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
     curPage = n + 1; markBtn.classList.toggle('on', marks.includes(curPage));
   }, { passive: true });
   let curPage = 1;
+  // 마지막으로 본 위치 (파일마다, 이 기기에) : 몇 쪽, 그 쪽 안에서 얼마나 내려왔는지
+  const POS = `kmed:pvpos:${file.id}`;
+  let posT = 0; let posReady = false;
+  scroller.addEventListener('scroll', () => {
+    if (!posReady || !pages.length) return;
+    clearTimeout(posT);
+    posT = setTimeout(() => {
+      const pg = pages[curPage - 1]; if (!pg) return;
+      const f = (scroller.scrollTop - pg.wrap.offsetTop) / Math.max(1, pg.wrap.offsetHeight);
+      try { localStorage.setItem(POS, JSON.stringify({ p: curPage, f: Math.max(-0.2, Math.min(1, Math.round(f * 1000) / 1000)), t: Date.now() })); } catch { /* 무시 */ }
+    }, 400);
+  }, { passive: true });
+  function restorePos() {
+    let v = null; try { v = JSON.parse(localStorage.getItem(POS) || 'null'); } catch { /* 무시 */ }
+    const pg = v && pages[(v.p | 0) - 1];
+    if (pg && (v.p > 1 || v.f > 0.05)) {
+      requestAnimationFrame(() => {
+        scroller.scrollTo({ top: pg.wrap.offsetTop + (v.f || 0) * pg.wrap.offsetHeight, behavior: 'auto' });
+        posReady = true;
+        if (v.p > 1) toast(`${v.p}쪽, 마지막으로 본 곳입니다`);
+      });
+    } else posReady = true;
+  }
   const goPage = (n, smooth = true) => { const pg = pages[n - 1]; if (pg) scroller.scrollTo({ top: pg.wrap.offsetTop - 12, behavior: smooth ? 'smooth' : 'auto' }); };
 
   // ── 쪽 미리보기 ──
