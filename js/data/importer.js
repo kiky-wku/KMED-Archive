@@ -163,7 +163,7 @@ export async function counts(rangeId) {
 }
 
 export async function existingCodes(rangeId) {
-  const { data } = await sb.from('hanja_units').select('id,code,sort').eq('range_id', rangeId);
+  const { data } = await sb.from('hanja_units').select('id,code,label,sort').eq('range_id', rangeId);
   return data || [];
 }
 
@@ -173,6 +173,21 @@ export async function apply(rangeId, mode, parsed, { pool } = {}) {
   const chunks = (a, n = 400) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
   const maxSort = async (t) => { const { data } = await sb.from(t).select('sort').eq('range_id', rangeId).order('sort', { ascending: false }).limit(1); return data?.[0]?.sort ?? -1; };
 
+  // 단원 이름은 같은데 코드만 다르게 들어오면 (Claude 가 코드를 새로 지은 경우) 있던 단원으로 합침
+  if (mode !== 'replace' && (parsed.units || parsed.hanja_unit || parsed.um)) {
+    const nl = (x) => String(x || '').normalize('NFC').replace(/\s+/g, '');
+    const have0 = await existingCodes(rangeId);
+    const codes = new Set(have0.map((u) => u.code));
+    const byLabel = new Map(have0.map((u) => [nl(u.label), u.code]));
+    const alias = new Map();
+    for (const u of parsed.units || []) if (!codes.has(u.code) && byLabel.has(nl(u.label))) alias.set(u.code, byLabel.get(nl(u.label)));
+    if (alias.size) {
+      const fix = (c) => alias.get(c) || c;
+      if (parsed.units) parsed.units = parsed.units.map((u) => ({ ...u, code: fix(u.code) }));
+      if (parsed.hanja_unit) parsed.hanja_unit = parsed.hanja_unit.map((r) => ({ ...r, unit: fix(r.unit) }));
+      if (parsed.um) parsed.um = parsed.um.map((r) => ({ ...r, unit: fix(r.unit) }));
+    }
+  }
   // 단원
   if (parsed.units) {
     if (mode === 'replace') ok(await sb.from('hanja_units').delete().eq('range_id', rangeId));

@@ -2424,6 +2424,8 @@ html.offline body::after{content:'인터넷 연결 없음. 이 기기에 저장�
 /* 터치 기기(아이패드, 폰) : 사파리 위아래 흐림과 겹치지 않게 여백 살짝 더 */
 @media (pointer:coarse){
   .top{height:calc(72px + var(--safe-t));padding-top:calc(8px + var(--safe-t))}
+  .pv-top{padding-top:calc(20px + var(--safe-t))}
+  .oe-head,.pc .oe-cbar{padding-top:calc(20px + env(safe-area-inset-top))}
   .home-fit .page:has(.hm){padding-bottom:calc(36px + var(--safe-b))}
   .page{padding-bottom:calc(60px + var(--safe-b))}
 }
