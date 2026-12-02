@@ -6,6 +6,8 @@ import { homeView } from './views/home.js';
 import { settingsView } from './views/settings.js';
 import { myStatsView } from './views/my-stats.js';
 import { planView } from './views/plan.js';
+import { studyView, groupView } from './views/study.js';
+import { loadMyAvatar } from './data/group.js';
 import { adminView } from './views/admin.js';
 import { subjectView } from './views/subject.js';
 import { registerSW, syncPush, disablePush, clearBadge } from './data/push.js';
@@ -16,7 +18,7 @@ import { startLive, stopLive } from './data/live.js';
 import { pruneSaved } from './data/offline.js';
 
 // 앱 전체 상태
-export const S = { user: null, profile: null, grade: null, sem: null, welcomed: false };
+export const S = { user: null, profile: null, grade: null, sem: null, welcomed: false, avatar: null };
 
 export async function loadMe() {
   // 인터넷이 없으면 저장된 로그인 · 내 정보로 (저장된 자료 보기용)
@@ -33,6 +35,7 @@ export async function loadMe() {
   if (p?.data) {
     S.profile = p.data; S.grade = g.data; S.sem = s.data;
     try { localStorage.setItem('kmed:me', JSON.stringify({ id: user.id, profile: S.profile, grade: S.grade, sem: S.sem })); } catch { /* 무시 */ }
+    await loadMyAvatar().catch(() => {});
   } else {
     let c = null; try { c = JSON.parse(localStorage.getItem('kmed:me') || 'null'); } catch { /* 무시 */ }
     if (c?.id === user.id) { S.profile = c.profile; S.grade = c.grade; S.sem = c.sem; } else S.profile = null;
@@ -74,6 +77,7 @@ export async function route(opt = {}) {
   if (a === 'settings') return mount(settingsView());
   if (a === 'stats') return mount(myStatsView());
   if (a === 'plan') return mount(planView(q));
+  if (a === 'study') return mount(b ? groupView(b) : studyView());
   if (a === 'admin' && isAdmin()) return mount(adminView(q));
   location.hash = '#/home';
 }

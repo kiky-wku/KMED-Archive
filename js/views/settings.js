@@ -1,5 +1,5 @@
 import { sb } from '../sb.js';
-import { h, icon, toast, shake, busy, gradeLabel, ago } from '../ui.js';
+import { h, icon, toast, shake, busy, gradeLabel, ago, popover } from '../ui.js';
 import { listTokens, createToken, revokeToken, connectorUrl } from '../data/drafts.js';
 import { S, isAdmin, seesAll, signOut, loadMe } from '../app.js';
 import { shell } from './shell.js';
@@ -8,6 +8,7 @@ import { isIOS, isStandalone } from '../data/push.js';
 import { savedSize, clearSaved } from '../data/offline.js';
 import { fmtSize } from '../data/files.js';
 import { pkSettingsRow } from './passkey.js';
+import { face, squareImage, setAvatar } from '../data/group.js';
 
 // ─────────────────────────────────────────────
 // 설정 : 내 정보 · 알림 · 비밀번호 · 앱
@@ -22,8 +23,23 @@ export function settingsView() {
   const writes = h('span', { class: 'v' }, '');
   const gradeV = h('span', {}, gradeLabel(S.grade) || '없음');
   const snoV = h('span', {}, p.student_no ? `${p.student_no}학번` : '없음');
-  const me = h('div', { class: 'st-me' },
-    h('div', { class: 'avatar lg' }, (p.name || p.username || '?').slice(0, 1)),
+  const file = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  const faceBox = h('button', { class: 'st-face', 'aria-label': '프로필 사진 바꾸기', onclick: () => pickPhoto() });
+  const paintFace = () => faceBox.replaceChildren(face({ id: S.user.id, name: p.name || p.username }, 56), h('span', { class: 'st-cam' }, icon('camera')));
+  paintFace();
+  function pickPhoto() {
+    if (!S.avatar) { file.click(); return; }
+    const { close } = popover(faceBox, h('div', { class: 'menu-list st-pop' },
+      h('button', { onclick: () => { close(); file.click(); } }, icon('image', 'icon s'), '사진 바꾸기'),
+      h('button', { class: 'danger', onclick: async () => { close(); try { await setAvatar(null); paintFace(); toast('기본 사진으로 바꿨습니다'); } catch (e) { toast(e.message); } } }, icon('trash', 'icon s'), '기본 사진으로')));
+  }
+  file.onchange = async () => {
+    const f = file.files[0]; file.value = '';
+    if (!f) return;
+    try { await setAvatar(await squareImage(f)); paintFace(); toast('프로필 사진을 바꿨습니다'); } catch (e) { toast(e.message || '바꾸지 못했습니다'); }
+  };
+  const me = h('div', { class: 'st-me' }, file,
+    faceBox,
     h('div', { class: 'st-me-tx' },
       h('b', {}, p.name || p.username),
       h('span', {}, [p.username, role].filter(Boolean).join('   '))));

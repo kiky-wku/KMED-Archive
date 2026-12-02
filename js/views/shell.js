@@ -1,6 +1,7 @@
 import { h, icon, gradeLabel } from '../ui.js';
 import { S, isAdmin, signOut, go } from '../app.js';
 import { openGuide } from './guide.js';
+import { face } from '../data/group.js';
 
 // 상단 바 + 숨겨진 사이드바(☰)
 export function shell({ title, active, left, right, body, tone, fit, logo, head }) {
@@ -12,11 +13,12 @@ export function shell({ title, active, left, right, body, tone, fit, logo, head 
 
   const side = h('aside', { class: 'side', 'aria-hidden': 'true' },
     h('div', { class: 'side-me' },
-      h('div', { class: 'avatar' }, (S.profile.name || S.profile.email || '?').slice(0, 1)),
+      face({ id: S.user?.id, name: S.profile.name || S.profile.email }, 44),
       h('div', {}, h('div', { class: 'n' }, S.profile.name || S.profile.email), h('div', { class: 'm' }, gradeLabel(S.grade))),
     ),
     nav('home', '홈', '#/home', 'home'),
     nav('chart', '내 학습', '#/stats', 'stats'),
+    nav('users', '스터디', '#/study', 'study'),
     nav('cal', '일정', '#/plan', 'plan'),
     nav('gear', '설정', '#/settings', 'settings'),
     isAdmin() ? nav('shield', '관리', '#/admin', 'admin') : null,

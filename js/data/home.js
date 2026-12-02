@@ -26,6 +26,7 @@ export async function loadExamProgress(list, rangeOf) {
       if (s.total) out.set(sub.id, { pct: Math.round(((s.ok + s.no) / s.total) * 100), range });
     } catch { /* 이 과목만 빼고 */ }
   }));
+  import('./group.js').then((g) => g.shareProgress(out)).catch(() => {});
   return out;
 }
 
