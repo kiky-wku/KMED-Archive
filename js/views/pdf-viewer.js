@@ -3,6 +3,7 @@ import { loadNotes, saveNotes } from '../data/files.js';
 import { getPdf } from '../data/offline.js';
 import { sb } from '../sb.js';
 import { S } from '../app.js';
+import { startReading } from '../data/readtime.js';
 
 // ─────────────────────────────────────────────
 // PDF 보기 + 애플펜슬 필기 (나만 보기)
@@ -120,6 +121,7 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
   function close() {
     commitText();
     alive = false;
+    stopRead();
     root.classList.remove('on');
     document.documentElement.classList.remove('pv-open');
     io?.disconnect(); relIo?.disconnect(); thIo?.disconnect(); thRel?.disconnect(); ro.disconnect(); document.removeEventListener('keydown', onKey);
@@ -136,6 +138,7 @@ export function openPdf(file, { key = null, label = '', onComments = null } = {}
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   };
   document.addEventListener('keydown', onKey);
+  const stopRead = startReading(root);
 
   function paintTools() {
     Object.entries(toolBtns).forEach(([t, b]) => b.classList.toggle('on', t === tool));

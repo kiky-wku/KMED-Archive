@@ -315,10 +315,10 @@ export function groupView(id) {
     const sec = (title, extra, ...kids) => h('section', { class: 'gr-sd' }, h('div', { class: 'gr-h2' }, h('h2', {}, title), h('span', { class: 'g' }), extra), h('div', { class: 'gr-pn' }, ...kids));
     // 오늘 공부한 사람
     const todayBox = h('div', { class: 'gr-today', style: { gridTemplateColumns: `repeat(${Math.min(5, Math.max(4, B.members.length))}, 1fr)` } }, B.members.map((m) => {
-      const n = dayOf(m.id, tk)?.n || 0; const me = m.id === S.user.id;
-      const f = face(m, 50, n ? '' : 'off');
-      f.append(n ? h('span', { class: 'gr-chk' }, icon('check')) : h('span', { class: 'gr-zz' }, '💤'));
-      return h(me || n ? 'div' : 'button', { class: 'gr-tdy', title: n ? `오늘 ${n}문제` : me ? '' : '눌러서 콕 찌르기', onclick: !n && !me ? () => pokeBtn(m).click() : null }, f, nameOf(m));
+      const td = dayOf(m.id, tk); const n = td?.n || 0; const on = n || td?.m; const me = m.id === S.user.id;
+      const f = face(m, 50, on ? '' : 'off');
+      f.append(on ? h('span', { class: 'gr-chk' }, icon('check')) : h('span', { class: 'gr-zz' }, '💤'));
+      return h(me || on ? 'div' : 'button', { class: 'gr-tdy', title: on ? `오늘 ${n}문제` : me ? '' : '눌러서 콕 찌르기', onclick: !on && !me ? () => pokeBtn(m).click() : null }, f, nameOf(m));
     }));
     // 배지
     const bs = badges();
