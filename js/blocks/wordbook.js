@@ -1,5 +1,5 @@
 import { h, icon, toast, seg } from '../ui.js';
-import { loadCards, uniqueCards, readingText, matchReading } from '../data/hanja.js';
+import { loadCards, uniqueCards, readingText, matchReading, loadProgress, setStatus } from '../data/hanja.js';
 import { loadJung, loadWordbook, wbAdd, wbRemove, wbResult } from '../data/study.js';
 import { pencilPad } from './pencil.js';
 
@@ -16,7 +16,7 @@ export function wordbook(ctx, el) {
     h('i', { class: 'skel ox-sk' })));
 
   (async () => {
-    const [{ cards, units }, wb] = await Promise.all([loadCards(ctx.range.id), loadWordbook(ctx.subject.id)]);
+    const [{ cards, units }, wb, prog] = await Promise.all([loadCards(ctx.range.id), loadWordbook(ctx.subject.id), loadProgress(ctx.pool)]);
     const lines = units.length ? [] : await loadJung(ctx.range.id).catch(() => []);
     if (!alive) return;
 
@@ -149,13 +149,16 @@ export function wordbook(ctx, el) {
         const x = T.hist.pop(); if (!x) return;
         (x.ok ? T.ok : T.no).pop();
         wbResult(ctx.subject.id, wb, x.c, x.prev);
+        setStatus(ctx.pool, T.mode, x.c, x.hp);
         T.pos--; draw();
       }
       function record(ok) {
         if (phase !== 'shown') return;
         const c = T.queue[T.pos];
-        (ok ? T.ok : T.no).push(c); T.hist.push({ c, ok, prev: wb.get(c) ?? null });
+        (ok ? T.ok : T.no).push(c); T.hist.push({ c, ok, prev: wb.get(c) ?? null, hp: prog[T.mode]?.get(c) ?? null });
         wbResult(ctx.subject.id, wb, c, ok ? 'ok' : 'no');
+        // 단어장에서 푼 결과도 한자 읽기, 쓰기 진도에 반영 (푼 문제 수도 여기서 셈)
+        setStatus(ctx.pool, T.mode, c, ok ? 'ok' : 'no');
         T.pos++;
         if (T.pos >= T.queue.length) { result(T); return; }
         stage.classList.remove('nx'); void stage.offsetWidth; stage.classList.add('nx');
