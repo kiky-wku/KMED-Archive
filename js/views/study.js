@@ -14,6 +14,8 @@ import {
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const DAY = ['월', '화', '수', '목', '금', '토', '일'];
 const fmt = (n) => n.toLocaleString('ko-KR');
+const hm = (m) => (m < 60 ? `${m}분` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`);
+const info = (x) => `${fmt(x.cnt)}문제${x.min ? `, ${hm(x.min)}` : ''}`;
 const nameOf = (m) => m?.name || '?';
 const safeName = (m) => String(nameOf(m)).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -106,12 +108,15 @@ export function groupView(id) {
     h('section', { class: 'gr-col' }, tabsBar, main), side);
 
   // 기간별 합계
-  const sumOf = (u, a, b = tk) => B.days.reduce((s, x) => (x.u === u && x.d >= a && x.d <= b ? s + x.n : s), 0);
+  // 순위는 점수 (문제 종류별 점수 + 공부 시간 + 공부한 날), 목표와 요일 그래프는 문제 수
+  const scoreOf = (x) => x.s ?? x.n;
+  const sumBy = (f) => (u, a, b = tk) => B.days.reduce((s, x) => (x.u === u && x.d >= a && x.d <= b ? s + (f(x) || 0) : s), 0);
+  const sumOf = sumBy(scoreOf); const cntOf = sumBy((x) => x.n); const minOf = sumBy((x) => x.m);
   const dayOf = (u, d) => B.days.find((x) => x.u === u && x.d === d) || null;
   const pStart = (p) => (p === 'today' ? tk : p === 'month' ? dkey(ms0) : wsk);
   function ranked(p, upto = tk) {
     const a = pStart(p);
-    const rows = B.members.map((m) => ({ m, v: sumOf(m.id, a, upto) }));
+    const rows = B.members.map((m) => ({ m, v: sumOf(m.id, a, upto), cnt: cntOf(m.id, a, upto), min: minOf(m.id, a, upto) }));
     rows.sort((x, y) => y.v - x.v || x.m.name.localeCompare(y.m.name));
     rows.forEach((r, i) => { r.rank = i > 0 && rows[i - 1].v === r.v ? rows[i - 1].rank : i + 1; });
     return rows;
@@ -146,10 +151,10 @@ export function groupView(id) {
   // ── 위 : 그룹 + 이번 주 목표 + 요일별 ──
   function paintHead() {
     const g = B.group;
-    const total = B.members.reduce((s, m) => s + sumOf(m.id, wsk), 0);
+    const total = B.members.reduce((s, m) => s + cntOf(m.id, wsk), 0);
     const left = 7 - di;
     const need = Math.max(0, g.goal - total);
-    const segs = B.members.map((m) => ({ c: colorOf(m), v: sumOf(m.id, wsk) })).filter((x) => x.v > 0);
+    const segs = B.members.map((m) => ({ c: colorOf(m), v: cntOf(m.id, wsk) })).filter((x) => x.v > 0);
     const dayTot = DAY.map((_, i) => B.members.reduce((s, m) => s + (dayOf(m.id, dkey(addDays(ws, i)))?.n || 0), 0));
     const max = Math.max(1, ...dayTot);
     put(head, 
@@ -190,16 +195,16 @@ export function groupView(id) {
       const nx = r.find((x) => x.m.id !== S.user.id);
       msg = nx ? line('top', S.user.id, { b: safeName(nx.m), n: fmt(me.v - nx.v) }) : line('alone', S.user.id);
       if (nx) { a = nx; b = me; }
-    } else msg = line(above.v - me.v <= 100 ? 'chase' : 'far', S.user.id, { b: safeName(above.m), n: fmt(above.v - me.v) });
+    } else msg = line(above.v - me.v <= 200 ? 'chase' : 'far', S.user.id, { b: safeName(above.m), n: fmt(above.v - me.v) });
     const big = h('div', { class: 'gr-me-big' }, h('b', {}, String(me.rank)), h('span', {}, '위'), chg(me.chg, true));
     const race = b && a !== b ? (() => {
       const lo = a === me ? me : a; const hi = b;
       const w = hi.v ? Math.max(4, Math.min(100, (lo.v / hi.v) * 100)) : 0;
       return [h('div', { class: 'gr-race' }, h('i', { style: { width: `${w}%`, background: `linear-gradient(90deg, ${colorOf(lo.m)}, ${colorOf(hi.m)})` } }),
         h('span', { class: 'gr-race-a', style: { left: `${w}%` } }, face(lo.m, 28)), h('span', { class: 'gr-race-b' }, face(hi.m, 28))),
-      h('div', { class: 'gr-race-l' }, h('span', {}, `${lo === me ? '나' : nameOf(lo.m)} ${fmt(lo.v)}`), h('span', {}, `${hi === me ? '나' : nameOf(hi.m)} ${fmt(hi.v)}`))];
+      h('div', { class: 'gr-race-l' }, h('span', {}, `${lo === me ? '나' : nameOf(lo.m)} ${fmt(lo.v)}점`), h('span', {}, `${hi === me ? '나' : nameOf(hi.m)} ${fmt(hi.v)}점`))];
     })() : [];
-    put(meCard, h('div', { class: 'gr-cap' }, '내 기록'), big, h('p', { class: 'gr-me-p', html: msg.replace(/(\d[\d,]*문제)/, '<em>$1</em>') }), ...race);
+    put(meCard, h('div', { class: 'gr-cap' }, '내 기록'), big, h('p', { class: 'gr-me-p', html: msg.replace(/(\d[\d,]*점)/, '<em>$1</em>') }), ...race);
   }
   function chg(c, text) {
     if (!c) return text ? null : h('span', { class: 'gr-chg eq' }, '유지');
@@ -230,11 +235,11 @@ export function groupView(id) {
   function pokeBtn(m) {
     if (m.id === S.user.id) return h('span', { class: 'gr-poke none' });
     const done = poked.has(m.id) || B.events.some((e) => e.kind === 'poke' && e.actor === S.user.id && e.target === m.id && dkey(new Date(e.at)) === tk);
-    const b = h('button', { class: 'gr-poke' + (done ? ' done' : ''), disabled: done }, done ? '찔렀음' : '👉 콕');
+    const b = h('button', { class: 'gr-poke' + (done ? ' gone' : ''), disabled: done }, done ? '찔렀음' : '👉 콕');
     b.onclick = async () => {
       try {
         await poke(id, m.id, line('poke', `${S.user.id}:${m.id}`, { a: nameOf(B.members.find((x) => x.id === S.user.id)) }));
-        poked.add(m.id); b.textContent = '찔렀음'; b.classList.add('done'); b.disabled = true; toast(`${m.name}님을 콕 찔렀습니다`);
+        poked.add(m.id); b.textContent = '찔렀음'; b.classList.add('gone'); b.disabled = true; toast(`${m.name}님을 콕 찔렀습니다`);
       } catch (e) { toast(e.message); }
     };
     return b;
@@ -248,7 +253,7 @@ export function groupView(id) {
     const STK = (x) => (x.rank === 1 && x.v ? '👑' : x.chg > 0 ? '🚀' : x.chg < 0 ? '😵‍💫' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : null);
     const cards = top.map((x, i) => {
       const me = x.m.id === S.user.id; const c = colorOf(x.m);
-      const spark = [3, 2, 1, 0].map((k) => dayOf(x.m.id, dkey(addDays(today, -k)))?.n || 0);
+      const spark = [3, 2, 1, 0].map((k) => { const d = dayOf(x.m.id, dkey(addDays(today, -k))); return d ? scoreOf(d) : 0; });
       const sm = Math.max(1, ...spark);
       const s = STK(x);
       return h('div', { class: 'gr-tc' + (x.rank === 1 && x.v ? ' t1' : '') + (me ? ' me' : ''), style: { color: c, animationDelay: `${i * 0.04}s` } },
@@ -257,9 +262,10 @@ export function groupView(id) {
         face(x.m, 64),
         h('div', { class: 'gr-tn' }, nameOf(x.m), me ? h('em', {}, '나') : null),
         h('div', { class: 'gr-tag' }, tagOf(x, r)),
-        h('div', { class: 'gr-tv' }, h('b', {}, fmt(x.v)), h('span', {}, '문제')),
+        h('div', { class: 'gr-tv' }, h('b', {}, fmt(x.v)), h('span', {}, '점')),
+        h('div', { class: 'gr-ts' }, info(x)),
         h('div', { class: 'gr-spark' }, spark.map((n, k) => h('i', { class: k === 3 ? 't' : '', style: { height: `${Math.max(12, (n / sm) * 100)}%` } }))),
-        h('div', { class: 'gr-td' }, `오늘 +${fmt(spark[3])}`));
+        h('div', { class: 'gr-td' }, `오늘 +${fmt(spark[3])}점`));
     });
     put(main, 
       h('div', { class: 'gr-tops', style: { gridTemplateColumns: `repeat(${Math.max(1, top.length)}, minmax(0, 1fr))` } }, cards),
@@ -267,7 +273,7 @@ export function groupView(id) {
         h('span', { class: 'gr-no' }, String(x.rank)), face(x.m, 42),
         h('div', { class: 'gr-nm' }, nameOf(x.m), h('small', {}, tagOf(x, r))),
         h('div', { class: 'gr-bar' }, h('i', { style: { width: `${(x.v / max) * 100}%`, background: colorOf(x.m) } })),
-        h('span', { class: 'gr-v' }, fmt(x.v), h('small', {}, '문제')), pokeBtn(x.m)))) : null,
+        h('span', { class: 'gr-v' }, fmt(x.v), h('small', {}, '점'), h('em', {}, info(x))), pokeBtn(x.m)))) : null,
       B.members.length < 2 ? h('button', { class: 'gr-pn gr-alone', onclick: () => openInvite() }, icon('userplus', 'icon s'), '친구를 초대하면 순위 경쟁이 시작됩니다') : null);
   }
 
