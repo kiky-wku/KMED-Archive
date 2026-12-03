@@ -23,12 +23,16 @@ export async function mount(view, opt = {}) {
   document.querySelector('.menu')?.remove();
   if (current?.firstChild?.cleanup) current.firstChild.cleanup();
   if (current?.cleanup) current.cleanup();
+  // 로고가 있는 화면끼리 옮길 때는 위 막대(로고)는 그대로 두고 아래만 바꿈
+  const logoTop = (v) => v?.querySelector?.(':scope>.top .logo-btn');
+  const stay = !!(current && current.isConnected && !opt.instant && logoTop(current) && logoTop(view));
   if (current && current.isConnected && !opt.instant) {
-    current.classList.add('leaving');
-    await new Promise((ok) => setTimeout(ok, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170));
+    current.classList.add(stay ? 'leaving-in' : 'leaving');
+    await new Promise((ok) => setTimeout(ok, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : stay ? 130 : 170));
   }
   r.replaceChildren(view);
   view.classList.add('view');
+  if (stay) view.classList.add('stay');
   current = view;
   window.scrollTo(0, 0);
   return view;
