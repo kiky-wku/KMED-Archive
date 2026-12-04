@@ -324,11 +324,32 @@ export function groupView(id) {
     const bs = badges();
     const got = bs.filter((b) => b.on).length;
     const badgeBox = h('div', { class: 'gr-badges' }, bs.map((b) => h('div', { class: 'gr-bd' + (b.on ? '' : ' lock') }, h('i', { style: { background: b.bg } }, b.e), h('b', {}, b.t), h('small', {}, b.d))));
-    // 소식
-    const evs = (B.events || []).slice(0, 8);
-    const feed = h('div', { class: 'gr-feed' }, evs.length ? evs.map(feedRow) : h('p', { class: 'gr-none' }, '아직 소식이 없습니다. 공부를 시작하면 여기에 쌓입니다.'));
-    put(side, sec('오늘 공부한 사람', null, todayBox), sec('이번 주 배지', h('span', { class: 'gr-bc' }, `${got} / ${bs.length}`), badgeBox), sec('소식', null, feed));
+    put(side, sec('오늘 공부한 사람', null, todayBox), sec('이번 주 배지', h('span', { class: 'gr-bc' }, `${got} / ${bs.length}`), badgeBox));
+    paintFeed();
   }
+
+  // ── 소식 : 위 종 버튼을 누르면 옆에서 밀려 나옴 ──
+  const seenKey = `kmed:gr-seen:${id}`;
+  const bell = h('button', { class: 'ib gr-bell', 'aria-label': '소식', onclick: () => openFeed() }, icon('bell'), h('i', { class: 'gr-dot' }));
+  const feedList = h('div', { class: 'gr-feed' });
+  const drawer = h('aside', { class: 'gr-drawer', 'aria-hidden': 'true' },
+    h('div', { class: 'gr-dr-h' }, h('h2', {}, '소식'), h('button', { class: 'ib', 'aria-label': '닫기', onclick: () => closeFeed() }, icon('x'))),
+    feedList);
+  const dscrim = h('div', { class: 'gr-dscrim', onclick: () => closeFeed() });
+  function paintFeed() {
+    const evs = (B?.events || []).slice(0, 30);
+    put(feedList, evs.length ? evs.map(feedRow) : h('p', { class: 'gr-none' }, '아직 소식이 없습니다. 공부를 시작하면 여기에 쌓입니다.'));
+    let seen = 0; try { seen = +localStorage.getItem(seenKey) || 0; } catch { /* 무시 */ }
+    bell.classList.toggle('new', evs.some((e) => e.id > seen && e.actor !== S.user.id));
+  }
+  function openFeed() {
+    drawer.classList.add('on'); dscrim.classList.add('on'); drawer.setAttribute('aria-hidden', 'false');
+    const top = B?.events?.[0]?.id; if (top) { try { localStorage.setItem(seenKey, String(top)); } catch { /* 무시 */ } }
+    bell.classList.remove('new');
+    document.addEventListener('keydown', escFeed);
+  }
+  function closeFeed() { drawer.classList.remove('on'); dscrim.classList.remove('on'); drawer.setAttribute('aria-hidden', 'true'); document.removeEventListener('keydown', escFeed); }
+  const escFeed = (e) => { if (e.key === 'Escape') closeFeed(); };
 
   function badges() {
     const me = S.user.id;
@@ -475,7 +496,10 @@ export function groupView(id) {
   }
 
   load();
-  const root = shell({ title: '스터디', logo: true, head: false, active: 'study', body, tone: 'gray', left: h('button', { class: 'ib', 'aria-label': '뒤로', onclick: () => go('#/study') }, icon('back')) });
+  const root = shell({ title: '스터디', logo: true, head: false, active: 'study', body, tone: 'gray', right: bell, left: h('button', { class: 'ib', 'aria-label': '뒤로', onclick: () => go('#/study') }, icon('back')) });
+  root.append(dscrim, drawer);
+  const prevClean = root.cleanup;
+  root.cleanup = () => { prevClean?.(); document.removeEventListener('keydown', escFeed); };
   return root;
 }
 
