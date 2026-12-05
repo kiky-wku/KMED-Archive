@@ -261,7 +261,7 @@ export function homeView(q) {
 
   // ── 화면 ──
   const bell = bellButton();
-  const right = [h('button', { class: 'tool-ic', title: '건의하기', 'aria-label': '건의하기', onclick: () => openSuggest() }, icon('chat')), bell];
+  const right = [h('button', { class: 'tool-ic', title: '스터디', 'aria-label': '스터디', onclick: () => go('#/study') }, icon('users')), h('button', { class: 'tool-ic', title: '건의하기', 'aria-label': '건의하기', onclick: () => openSuggest() }, icon('chat')), bell];
   const logo = h('button', { class: 'logo-btn', 'aria-label': '홈', onclick: () => go('#/home') },
     h('img', { class: 'logo-h', src: 'icons/logo-h.png', alt: '工夫韓醫 YRR STUDY' }));
   const root = shell({ title: logo, active: 'home', body, right, tone: 'gray', fit: 'home-fit' });

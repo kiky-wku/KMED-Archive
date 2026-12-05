@@ -31,8 +31,8 @@ export function shell({ title, active, left, right, body, tone, fit, logo, head 
   function close() { scrim.classList.remove('on'); side.classList.remove('on'); side.setAttribute('aria-hidden', 'true'); }
 
   const top = h('header', { class: 'top' },
-    // 홈 말고는 모두 왼쪽 위에 뒤로 (메뉴는 홈에서)
-    left || (active === 'home'
+    // 로고가 있는 탭 화면(홈, 내 학습, 스터디, 일정, 설정)은 메뉴, 나머지는 뒤로
+    left || (active === 'home' || logo
       ? h('button', { class: 'ib', 'aria-label': '메뉴', onclick: open }, icon('menu'))
       : h('button', { class: 'ib', 'aria-label': '뒤로', onclick: () => go('#/home') }, icon('back'))),
     logo ? h('button', { class: 'logo-btn', 'aria-label': '홈', onclick: () => go('#/home') }, h('img', { class: 'logo-h', src: 'icons/logo-h.png', alt: '工夫韓醫 YRR STUDY' }))
