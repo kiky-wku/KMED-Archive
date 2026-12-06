@@ -40,6 +40,13 @@ export async function loadProgress(ids) {
   return new Map((data || []).map((r) => [r.subject_id, r]));
 }
 
+// 전공 시험 날짜 : 제한 계정은 못 보는 과목 것도 (SQL 37). { sub:{id,name}, range:{name,exam_at} }
+export async function loadExamDates() {
+  const { data, error } = await sb.rpc('exam_dates');
+  if (error) return null;
+  return (data || []).map((x) => ({ sub: { id: x.subject_id, name: x.subject_name }, range: { name: x.range_name, exam_at: x.exam_at } }));
+}
+
 // 일정 : 전공 시험(범위의 시험 날짜) + 학과 일정 + 개인 일정, 오늘 이후만
 export async function loadEvents(g) {
   const from = new Date(); from.setHours(0, 0, 0, 0);

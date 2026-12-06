@@ -9,7 +9,7 @@ import { openComments } from './comments.js';
 import { savedFile } from '../data/offline.js';
 import { bellButton, openSuggest, openNotifs } from './reports.js';
 import { listNotifs, markRead, onNotifChange } from '../data/reports.js';
-import { loadSubjects, loadExamProgress, loadEvents, addEvent, updateEvent, deleteEvent, setExam, loadRecent, loadWeek } from '../data/home.js';
+import { loadSubjects, loadExamProgress, loadEvents, addEvent, updateEvent, deleteEvent, setExam, loadRecent, loadWeek, loadExamDates } from '../data/home.js';
 
 // ─────────────────────────────────────────────
 // 홈 : 인사 + 찾기 / 과목 / 최근 본 자료, 이번 주 학습 / 다가오는 일정, 새 소식
@@ -108,7 +108,9 @@ export function homeView(q) {
 
   // ── 과목 + 진도 + 일정 ──
   let events = [];
+  let examList = null; // 제한 계정 : 같은 학년 시험 날짜 전부
   function examsOf(list) {
+    if (examList) return examList.filter((x) => dDays(x.range.exam_at) >= 0).map((x) => ({ major: true, sub: x.sub, range: x.range, at: x.range.exam_at }));
     const out = [];
     for (const sub of list) for (const r of sub.ranges) if (r.exam_at && dDays(r.exam_at) >= 0) out.push({ major: true, sub, range: r, at: r.exam_at });
     return out;
@@ -165,8 +167,8 @@ export function homeView(q) {
     paintSubjects(new Map());
     // 지금 시험 범위 : 가장 가까운 시험이 있는 범위, 없으면 마지막 범위(기말 쪽)
     const cur = (sub) => sub.ranges.filter((r) => r.exam_at && dDays(r.exam_at) >= 0).sort((a, b) => new Date(a.exam_at) - new Date(b.exam_at))[0] || sub.ranges[sub.ranges.length - 1];
-    const [prog, evs] = await Promise.all([loadExamProgress(subjects, cur), loadEvents(g)]);
-    events = evs;
+    const [prog, evs, ex] = await Promise.all([loadExamProgress(subjects, cur), loadEvents(g), limited() ? loadExamDates() : null]);
+    events = evs; examList = ex;
     paintSubjects(prog); paintPlan(); paintWeek();
   })();
 

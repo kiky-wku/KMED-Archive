@@ -1,7 +1,7 @@
 import { h, icon } from '../ui.js';
-import { S } from '../app.js';
+import { S, limited } from '../app.js';
 import { shell } from './shell.js';
-import { loadSubjects, loadEvents, loadEventsBetween } from '../data/home.js';
+import { loadSubjects, loadEvents, loadEventsBetween, loadExamDates } from '../data/home.js';
 import { openPlan } from './home.js';
 
 // ─────────────────────────────────────────────
@@ -42,7 +42,7 @@ export function planView(q) {
   const prev = h('button', { class: 'hm-ic', 'aria-label': '이전 달', onclick: () => move(-1) }, icon('left'));
   const next = h('button', { class: 'hm-ic', 'aria-label': '다음 달', onclick: () => move(1) }, icon('right'));
   const todayBtn = h('button', { class: 'cl-today', onclick: () => { ym = new Date(now.getFullYear(), now.getMonth(), 1); pick = dayStart(now); load(); } }, '오늘');
-  const edit = h('button', { class: 'hm-ic', 'aria-label': '일정 넣기', title: '일정 넣기', onclick: () => openPlan(g, s, subjects, () => { upcoming = null; load(); }) }, icon('pen'));
+  const edit = h('button', { class: 'hm-ic', 'aria-label': '일정 넣기', title: '일정 넣기', onclick: () => openPlan(g, s, limited() ? [] : subjects, () => { upcoming = null; load(); }) }, icon('pen'));
 
   const body = h('div', { class: 'cl' },
     h('section', { class: 'cl-main' },
@@ -63,13 +63,20 @@ export function planView(q) {
 
   function move(d) { ym = new Date(ym.getFullYear(), ym.getMonth() + d, 1); load(); }
 
+  // 제한 계정 : 시험 날짜만 과목 모양으로
+  const examSubs = (list) => {
+    const m = new Map();
+    for (const x of list || []) { if (!m.has(x.sub.id)) m.set(x.sub.id, { name: x.sub.name, ranges: [] }); m.get(x.sub.id).ranges.push(x.range); }
+    return [...m.values()];
+  };
+
   async function load() {
     title.textContent = `${ym.getFullYear()}년 ${ym.getMonth() + 1}월`;
     const from = new Date(ym.getFullYear(), ym.getMonth(), 1 - lead(ym));
     const to = new Date(from); to.setDate(to.getDate() + 42);
     paint(); // 먼저 빈 달력
     const [subs, evs, up] = await Promise.all([
-      subjects.length ? subjects : loadSubjects(g, s).catch(() => []),
+      subjects.length ? subjects : (limited() ? loadExamDates().then(examSubs) : loadSubjects(g, s)).catch(() => []),
       loadEventsBetween(g, from, to),
       upcoming || loadEvents(g),
     ]);
