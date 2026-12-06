@@ -106,7 +106,7 @@ async function membersTab(area) {
           loadReqs(); if (action === 'approve') reload();
         };
         no.addEventListener('click', () => act('reject'));
-        ok.addEventListener('click', () => act('approve'));
+        ok.addEventListener('click', () => memberModal(null, () => { loadReqs(); reload(); }, r));
         return h('div', { class: 'rq-row' },
           h('div', { class: 'rq-tx' }, h('b', {}, r.name),
             h('span', {}, ...[`${r.student_no}학번`, gradeLabel(r.grade), r.username, ago(r.created_at)].map((t) => h('em', {}, t)))),
@@ -153,7 +153,8 @@ async function membersTab(area) {
   reload();
 }
 
-async function memberModal(p, done) {
+// req : 가입 요청을 승인할 때. 역할, 열람 범위를 정한 뒤 계정을 만듦
+async function memberModal(p, done, req) {
   const isNew = !p;
   const { data: subs } = await sb.from('subjects').select('id,name,icon,grade,semester').order('grade').order('semester').order('sort');
   const mine = p ? ((await sb.from('subject_writers').select('subject_id').eq('user_id', p.id)).data || []).map((x) => x.subject_id) : [];
@@ -162,13 +163,13 @@ async function memberModal(p, done) {
   const seen = p ? ((await sb.from('profile_subjects').select('subject_id').eq('user_id', p.id)).data || []).map((x) => x.subject_id) : [];
   const shown = new Set(seen);
 
-  const name = h('input', { class: 'input', value: p?.name || '', placeholder: '홍길동' });
-  const username = h('input', { class: 'input mono', value: p?.username || '', placeholder: 'gildong26', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
+  const name = h('input', { class: 'input', value: p?.name || req?.name || '', placeholder: '홍길동' });
+  const username = h('input', { class: 'input mono', value: p?.username || req?.username || '', disabled: !!req, placeholder: 'gildong26', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
   const pw = h('input', { class: 'input', type: 'text', placeholder: '6자 이상', autocomplete: 'off' });
-  const sno = h('input', { class: 'input', inputmode: 'numeric', maxlength: '2', value: p?.student_no ?? '', placeholder: '26' });
+  const sno = h('input', { class: 'input', inputmode: 'numeric', maxlength: '2', value: p?.student_no ?? req?.student_no ?? '', placeholder: '26' });
   sno.addEventListener('input', () => { sno.value = sno.value.replace(/\D/g, ''); });
   const gsel = h('select', { class: 'input' }, h('option', { value: '' }, '학번으로 자동'),
-    [1, 2, 3, 4, 5, 6].map((g) => h('option', { value: g, selected: p && p.grade_override != null && gradeOf(p) === g }, gradeLabel(g))));
+    [1, 2, 3, 4, 5, 6].map((g) => h('option', { value: g, selected: req ? req.grade === g : p && p.grade_override != null && gradeOf(p) === g }, gradeLabel(g))));
   let role = p?.role || 'student';
   const roleSeg = seg([['student', '학생'], ['writer', '작성자'], ['admin', '관리자']], role, (v) => { role = v; writersBox.hidden = v !== 'writer'; });
   const scopeSeg = seg([['own', '자기 학년'], ['all', '전체'], ['pick', '고른 과목만']], p?.scope || 'own', (v) => { pickBox.hidden = v !== 'pick'; });
@@ -199,7 +200,7 @@ async function memberModal(p, done) {
   const fields = h('div', { class: 'form2' },
     h('div', { class: 'field' }, h('label', {}, '이름'), name),
     h('div', { class: 'field' }, h('label', {}, '아이디'), username),
-    isNew ? h('div', { class: 'field' }, h('label', {}, '초기 비밀번호'), pw) : null,
+    isNew && !req ? h('div', { class: 'field' }, h('label', {}, '초기 비밀번호'), pw) : null,
     h('div', { class: 'field' }, h('label', {}, '학번'), sno),
     h('div', { class: 'field' }, h('label', {}, '학년 직접 지정'), gsel),
     h('div', { class: 'field' }, h('label', {}, '역할'), roleSeg),
@@ -235,8 +236,8 @@ async function memberModal(p, done) {
     );
   }
 
-  const save = h('button', { class: 'btn', onclick: submit }, isNew ? '등록' : '저장');
-  const m = modal({ title: isNew ? '회원 등록' : p.name || p.username, wide: true, body: h('div', {}, fields, err, extra), actions: [save] });
+  const save = h('button', { class: 'btn', onclick: submit }, req ? '승인' : isNew ? '등록' : '저장');
+  const m = modal({ title: req ? '가입 승인' : isNew ? '회원 등록' : p.name || p.username, wide: true, body: h('div', {}, fields, err, extra), actions: [save] });
   setTimeout(() => (isNew ? name : name).focus(), 300);
 
   async function submit() {
@@ -246,14 +247,23 @@ async function memberModal(p, done) {
     const g = gsel.value ? parseInt(gsel.value, 10) : null;
     if (!name.value.trim()) { err.textContent = '이름을 입력하세요.'; shake(m.box); return; }
     if (!/^[a-z0-9_]{3,20}$/.test(u)) { err.textContent = '아이디는 영문 소문자·숫자·_ 3~20자입니다.'; shake(m.box); return; }
-    if (isNew && pw.value.length < 6) { err.textContent = '초기 비밀번호는 6자 이상이어야 합니다.'; shake(m.box); return; }
+    if (isNew && !req && pw.value.length < 6) { err.textContent = '초기 비밀번호는 6자 이상이어야 합니다.'; shake(m.box); return; }
     if (s == null && g == null && scopeSeg.get() !== 'pick') { err.textContent = '학번 또는 학년을 입력하세요.'; shake(m.box); return; }
     if (scopeSeg.get() === 'pick' && !shown.size) { err.textContent = '볼 수 있는 과목을 하나 이상 고르세요.'; shake(m.box); return; }
     busy(save, true);
     try {
       let id = p?.id;
       const scope = scopeSeg.get();
-      if (isNew) {
+      if (req) {
+        // 요청한 아이디, 비밀번호로 계정을 만든 뒤 고른 역할과 범위를 넣음
+        const { data: d, error: e } = await sb.functions.invoke('signup', { body: { action: 'approve', id: req.id } });
+        let msg = d?.error;
+        if (e) { try { msg = (await e.context.json()).error; } catch { msg = '승인하지 못했습니다.'; } }
+        if (msg) throw new Error(msg);
+        id = d.id;
+        const { error } = await sb.from('profiles').update({ name: name.value.trim(), student_no: s, grade_override: g, role, scope }).eq('id', id);
+        if (error) throw new Error('계정은 만들었지만 역할을 저장하지 못했습니다. 회원 목록에서 다시 저장해 주세요.');
+      } else if (isNew) {
         const r = await callAdmin({ action: 'create', username: u, password: pw.value, name: name.value.trim(), student_no: s, grade_override: g, role, scope });
         id = r.id;
       } else {
@@ -274,13 +284,13 @@ async function memberModal(p, done) {
       // 담당 과목
       await sb.from('subject_writers').delete().eq('user_id', id);
       if (role === 'writer' && picked.size) await sb.from('subject_writers').insert([...picked].map((sid) => ({ subject_id: sid, user_id: id })));
-      toast(isNew ? '등록했습니다' : '저장했습니다');
+      toast(req ? `${name.value.trim()} 님을 등록했습니다` : isNew ? '등록했습니다' : '저장했습니다');
       m.close();
       done();
     } catch (e) {
       err.textContent = e.message;
       shake(m.box);
-      busy(save, false, isNew ? '등록' : '저장');
+      busy(save, false, req ? '승인' : isNew ? '등록' : '저장');
     }
   }
 }
