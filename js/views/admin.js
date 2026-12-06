@@ -125,14 +125,16 @@ async function membersTab(area) {
     const k = search.value.trim().toLowerCase();
     const items = rows.filter((p) => !k || (p.name || '').toLowerCase().includes(k) || (p.username || '').includes(k));
     if (!items.length) { list.replaceChildren(h('div', { class: 'card tbl-card' }, h('div', { class: 'empty sm' }, rows.length ? '검색 결과가 없습니다' : '등록된 회원이 없습니다'))); return; }
-    // 학년별로 표를 나눔 (학년 없는 계정은 맨 아래)
-    const gk = (p) => gradeOf(p) || 99;
-    items.sort((a, b) => gk(a) - gk(b) || (a.student_no ?? 1e9) - (b.student_no ?? 1e9) || (a.name || '').localeCompare(b.name || '', 'ko'));
+    // 학년별로 표를 나눔 (학년 없는 계정, 제한 계정은 맨 아래). 표 안은 관리자, 작성자, 학생 순
+    const lim = (p) => p.scope === 'pick' && p.role !== 'admin';
+    const gk = (p) => (lim(p) ? 100 : gradeOf(p) || 99);
+    const rk = (p) => ({ admin: 0, writer: 1, student: 2 }[p.role] ?? 3);
+    items.sort((a, b) => gk(a) - gk(b) || rk(a) - rk(b) || (a.student_no ?? 1e9) - (b.student_no ?? 1e9) || (a.name || '').localeCompare(b.name || '', 'ko'));
     const groups = new Map();
     items.forEach((p) => { const g = gk(p); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(p); });
     let i = 0;
     list.replaceChildren(...[...groups].map(([g, ps]) => h('section', { class: 'mb-group' },
-      h('h3', { class: 'mb-gh' }, g === 99 ? '학년 없음' : gradeLabel(g), h('span', {}, `${ps.length}명`)),
+      h('h3', { class: 'mb-gh' }, g === 100 ? '제한 계정' : g === 99 ? '학년 없음' : gradeLabel(g), h('span', {}, `${ps.length}명`)),
       h('div', { class: 'card tbl-card' }, h('table', { class: 'tbl mb-tbl' },
         h('colgroup', {}, [30, 24, 14, 14, 18].map((w) => h('col', { style: { width: w + '%' } }))),
         h('thead', {}, h('tr', {}, ['이름', '아이디', '역할', '열람', '마지막 접속'].map((t) => h('th', {}, t)))),
