@@ -108,5 +108,5 @@ do $$ begin
   end if;
 end $$;
 
-grant select on public.profile_subjects to authenticated;
+grant select, insert, delete on public.profile_subjects to authenticated;
 grant execute on function public.is_limited(), public.user_sees_subject(uuid, uuid) to authenticated;

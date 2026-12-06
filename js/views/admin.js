@@ -264,7 +264,8 @@ async function memberModal(p, done) {
       }
       // 고른 과목만 보는 계정의 과목
       const { error: pe } = await sb.from('profile_subjects').delete().eq('user_id', id);
-      if (!pe && scope === 'pick' && shown.size) {
+      if (pe) throw new Error('볼 과목을 저장할 수 없습니다.');
+      if (scope === 'pick' && shown.size) {
         const { error } = await sb.from('profile_subjects').insert([...shown].map((sid) => ({ user_id: id, subject_id: sid })));
         if (error) throw new Error('볼 과목을 저장할 수 없습니다. SQL 36을 실행했는지 확인해 주세요.');
       }
