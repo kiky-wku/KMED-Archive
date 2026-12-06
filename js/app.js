@@ -57,8 +57,9 @@ export async function signOut() {
   await sb.auth.signOut();
   S.user = S.profile = null;
   S.welcomed = false;
-  location.hash = '';
-  route();
+  // 앞 계정의 진도, 카드 캐시가 다음 계정에 섞이지 않게 새로 띄움
+  try { localStorage.removeItem('kmed:me'); } catch { /* 무시 */ }
+  location.replace(location.pathname);
 }
 
 // 주소(#/…) → 화면
