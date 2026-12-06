@@ -207,7 +207,9 @@ export function firstView() {
   const hint = h('div', { class: 'hint' });
   const err = h('div', { class: 'err' });
   const btn = goButton('시작');
-  watchFilled(btn, [pw1, pw2, sno]);
+  // 고른 과목만 보는 계정은 학번이 필요 없음
+  const noSno = p.scope === 'pick' && p.role !== 'admin';
+  watchFilled(btn, noSno ? [pw1, pw2] : [pw1, pw2, sno]);
 
   function showGrade() {
     const n = parseInt(sno.value, 10);
@@ -225,8 +227,8 @@ export function firstView() {
     h('h1', { class: 'auth-title' }, '비밀번호 변경'),
     pw1,
     pw2,
-    sno,
-    hint,
+    noSno ? null : sno,
+    noSno ? null : hint,
     err,
     btn,
   );
@@ -237,7 +239,7 @@ export function firstView() {
     if (pw1.value.length < 6) { err.textContent = '비밀번호는 6자 이상이어야 합니다.'; shake(card); return; }
     if (pw1.value !== pw2.value) { err.textContent = '비밀번호가 일치하지 않습니다.'; shake(card); return; }
     const n = parseInt(sno.value, 10);
-    if (sno.value.length !== 2 || isNaN(n)) { err.textContent = '학번 두 자리를 입력하세요.'; shake(card); return; }
+    if (!noSno && (sno.value.length !== 2 || isNaN(n))) { err.textContent = '학번 두 자리를 입력하세요.'; shake(card); return; }
     busy(btn, true);
     const { error } = await sb.auth.updateUser({ password: pw1.value });
     if (error) {
@@ -246,7 +248,7 @@ export function firstView() {
       shake(card);
       return;
     }
-    const r = await sb.rpc('finish_first_login', { p_student_no: n });
+    const r = await sb.rpc('finish_first_login', { p_student_no: noSno ? (p.student_no ?? null) : n });
     if (r.error) { busy(btn, false); err.textContent = '저장할 수 없습니다. 다시 시도하세요.'; shake(card); return; }
     await loadMe();
     await doneCheck(() => route({ instant: true }));

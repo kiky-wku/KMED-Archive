@@ -199,6 +199,7 @@ export function seg(options, value, onChange) {
   paint();
   const ro = new ResizeObserver(move); ro.observe(el); btns.forEach((b) => ro.observe(b));
   el.get = () => value;
+  el.set = (v) => { value = v; paint(); };
   return el;
 }
 

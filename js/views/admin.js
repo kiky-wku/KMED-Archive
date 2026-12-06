@@ -9,7 +9,7 @@ import { fetchAll } from '../data/hanja.js';
 // 관리 화면 : 회원 · 로그인 기록 · 과목
 // ─────────────────────────────────────────────
 const ROLE = { admin: '관리자', writer: '작성자', student: '학생' };
-const SCOPE = { all: '전체', own: '자기 학년' };
+const SCOPE = { all: '전체', own: '자기 학년', pick: '고른 과목만' };
 export const BLOCK_KINDS = [
   ['summary', '자료'],
   ['jung_translate', '해석 쓰기'],
@@ -156,6 +156,9 @@ async function memberModal(p, done) {
   const { data: subs } = await sb.from('subjects').select('id,name,icon,grade,semester').order('grade').order('semester').order('sort');
   const mine = p ? ((await sb.from('subject_writers').select('subject_id').eq('user_id', p.id)).data || []).map((x) => x.subject_id) : [];
   const picked = new Set(mine);
+  // 고른 과목만 보는 계정 : 볼 과목
+  const seen = p ? ((await sb.from('profile_subjects').select('subject_id').eq('user_id', p.id)).data || []).map((x) => x.subject_id) : [];
+  const shown = new Set(seen);
 
   const name = h('input', { class: 'input', value: p?.name || '', placeholder: '홍길동' });
   const username = h('input', { class: 'input mono', value: p?.username || '', placeholder: 'gildong26', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' });
@@ -166,7 +169,17 @@ async function memberModal(p, done) {
     [1, 2, 3, 4, 5, 6].map((g) => h('option', { value: g, selected: p && p.grade_override != null && gradeOf(p) === g }, gradeLabel(g))));
   let role = p?.role || 'student';
   const roleSeg = seg([['student', '학생'], ['writer', '작성자'], ['admin', '관리자']], role, (v) => { role = v; writersBox.hidden = v !== 'writer'; });
-  const scopeSeg = seg([['own', '자기 학년'], ['all', '전체']], p?.scope || 'own');
+  const scopeSeg = seg([['own', '자기 학년'], ['all', '전체'], ['pick', '고른 과목만']], p?.scope || 'own', (v) => { pickBox.hidden = v !== 'pick'; });
+  const pickBox = h('div', { class: 'field span2', hidden: (p?.scope || 'own') !== 'pick' },
+    h('label', {}, '볼 수 있는 과목'),
+    subs?.length
+      ? h('div', { class: 'chips' }, subs.map((s) => {
+        const c = h('button', { type: 'button', class: 'chipt' + (shown.has(s.id) ? ' on' : ''), onclick: () => {
+          shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); c.classList.toggle('on');
+        } }, `${s.icon ? s.icon + ' ' : ''}${s.name}, ${gradeLabel(s.grade, s.semester)}`);
+        return c;
+      }))
+      : h('div', { class: 'sub' }, '등록된 과목이 없습니다'));
 
   const writersBox = h('div', { class: 'field span2', hidden: role !== 'writer' },
     h('label', {}, '담당 과목'),
@@ -189,6 +202,7 @@ async function memberModal(p, done) {
     h('div', { class: 'field' }, h('label', {}, '학년 직접 지정'), gsel),
     h('div', { class: 'field' }, h('label', {}, '역할'), roleSeg),
     h('div', { class: 'field' }, h('label', {}, '열람 범위'), scopeSeg),
+    pickBox,
     writersBox,
   );
 
@@ -231,7 +245,8 @@ async function memberModal(p, done) {
     if (!name.value.trim()) { err.textContent = '이름을 입력하세요.'; shake(m.box); return; }
     if (!/^[a-z0-9_]{3,20}$/.test(u)) { err.textContent = '아이디는 영문 소문자·숫자·_ 3~20자입니다.'; shake(m.box); return; }
     if (isNew && pw.value.length < 6) { err.textContent = '초기 비밀번호는 6자 이상이어야 합니다.'; shake(m.box); return; }
-    if (s == null && g == null) { err.textContent = '학번 또는 학년을 입력하세요.'; shake(m.box); return; }
+    if (s == null && g == null && scopeSeg.get() !== 'pick') { err.textContent = '학번 또는 학년을 입력하세요.'; shake(m.box); return; }
+    if (scopeSeg.get() === 'pick' && !shown.size) { err.textContent = '볼 수 있는 과목을 하나 이상 고르세요.'; shake(m.box); return; }
     busy(save, true);
     try {
       let id = p?.id;
@@ -246,6 +261,12 @@ async function memberModal(p, done) {
         if (g !== curG) patch.grade_override = g;
         const { error } = await sb.from('profiles').update(patch).eq('id', id);
         if (error) throw new Error('저장할 수 없습니다.');
+      }
+      // 고른 과목만 보는 계정의 과목
+      const { error: pe } = await sb.from('profile_subjects').delete().eq('user_id', id);
+      if (!pe && scope === 'pick' && shown.size) {
+        const { error } = await sb.from('profile_subjects').insert([...shown].map((sid) => ({ user_id: id, subject_id: sid })));
+        if (error) throw new Error('볼 과목을 저장할 수 없습니다. SQL 36을 실행했는지 확인해 주세요.');
       }
       // 담당 과목
       await sb.from('subject_writers').delete().eq('user_id', id);

@@ -1,6 +1,6 @@
 import { sb } from '../sb.js';
 import { h, icon, gradeLabel, popover, toast, modal, seg, ago } from '../ui.js';
-import { S, seesAll, go } from '../app.js';
+import { S, seesAll, go, limited } from '../app.js';
 import { shell } from './shell.js';
 import { loadFavs } from '../data/favs.js';
 import { markViewed } from '../data/files.js';
@@ -54,7 +54,7 @@ export function homeView(q) {
   cleanups.push(() => document.removeEventListener('keydown', onKey));
 
   // ── 과목 ──
-  const semBtn = h('button', { class: 'hm-sem' + (seesAll() ? '' : ' fixed') }, gradeLabel(g, s), seesAll() ? icon('down') : null);
+  const semBtn = h('button', { class: 'hm-sem' + (seesAll() ? '' : ' fixed') }, limited() ? '내 과목' : gradeLabel(g, s), seesAll() ? icon('down') : null);
   if (seesAll()) semBtn.addEventListener('click', () => openSemMenu(semBtn, g, s));
   const rail = h('div', { class: 'hm-rail' }, Array.from({ length: 4 }, () => h('i', { class: 'skel hm-sk' })));
   const railWrap = h('div', { class: 'hm-railw' }, rail);
@@ -261,7 +261,7 @@ export function homeView(q) {
 
   // ── 화면 ──
   const bell = bellButton();
-  const right = [h('button', { class: 'tool-ic', title: '스터디', 'aria-label': '스터디', onclick: () => go('#/study') }, icon('users')), h('button', { class: 'tool-ic', title: '건의하기', 'aria-label': '건의하기', onclick: () => openSuggest() }, icon('chat')), bell];
+  const right = [limited() ? null : h('button', { class: 'tool-ic', title: '스터디', 'aria-label': '스터디', onclick: () => go('#/study') }, icon('users')), limited() ? null : h('button', { class: 'tool-ic', title: '건의하기', 'aria-label': '건의하기', onclick: () => openSuggest() }, icon('chat')), bell].filter(Boolean);
   const logo = h('button', { class: 'logo-btn', 'aria-label': '홈', onclick: () => go('#/home') },
     h('img', { class: 'logo-h', src: 'icons/logo-h.png', alt: '工夫韓醫 YRR STUDY' }));
   const root = shell({ title: logo, active: 'home', body, right, tone: 'gray', fit: 'home-fit' });

@@ -1,5 +1,5 @@
 import { sb } from '../sb.js';
-import { S } from '../app.js';
+import { S, limited } from '../app.js';
 
 // ─────────────────────────────────────────────
 // 홈 화면 데이터
@@ -7,8 +7,10 @@ import { S } from '../app.js';
 
 // 학기 과목 + 범위(시험 날짜 포함)
 export async function loadSubjects(g, s) {
-  let r = await sb.from('subjects').select('id,name,sort,icon,progress_pool,ranges(id,name,sort,exam_at),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
-  if (r.error) r = await sb.from('subjects').select('id,name,sort,icon,progress_pool,ranges(id,name,sort),blocks(kind)').eq('grade', g).eq('semester', s).order('sort').order('name');
+  // 고른 과목만 보는 계정은 학년, 학기 상관없이 볼 수 있는 과목 전부
+  const q = (cols) => { const x = sb.from('subjects').select(cols); return (limited() ? x : x.eq('grade', g).eq('semester', s)).order('sort').order('name'); };
+  let r = await q('id,name,sort,icon,progress_pool,ranges(id,name,sort,exam_at),blocks(kind)');
+  if (r.error) r = await q('id,name,sort,icon,progress_pool,ranges(id,name,sort),blocks(kind)');
   if (r.error) throw r.error;
   return (r.data || []).map((x) => ({ ...x, ranges: (x.ranges || []).sort((a, b) => a.sort - b.sort) }));
 }

@@ -1,5 +1,5 @@
 import { h, icon, gradeLabel } from '../ui.js';
-import { S, isAdmin, signOut, go } from '../app.js';
+import { S, isAdmin, signOut, go, limited } from '../app.js';
 import { openGuide } from './guide.js';
 import { face } from '../data/group.js';
 
@@ -18,7 +18,7 @@ export function shell({ title, active, left, right, body, tone, fit, logo, head 
     ),
     nav('home', '홈', '#/home', 'home'),
     nav('chart', '내 학습', '#/stats', 'stats'),
-    nav('users', '스터디', '#/study', 'study'),
+    limited() ? null : nav('users', '스터디', '#/study', 'study'),
     nav('cal', '일정', '#/plan', 'plan'),
     nav('gear', '설정', '#/settings', 'settings'),
     isAdmin() ? nav('shield', '관리', '#/admin', 'admin') : null,

@@ -44,6 +44,8 @@ export async function loadMe() {
 
 export const isAdmin = () => S.profile?.role === 'admin';
 export const seesAll = () => S.profile?.role === 'admin' || S.profile?.scope === 'all';
+// 관리자가 고른 과목만 보는 계정 : 스터디, 아이디 검색, 건의 없음
+export const limited = () => S.profile?.scope === 'pick' && S.profile?.role !== 'admin';
 
 // 인터넷 끊김 표시
 function paintOnline() { document.documentElement.classList.toggle('offline', !navigator.onLine); }
@@ -77,7 +79,7 @@ export async function route(opt = {}) {
   if (a === 'settings') return mount(settingsView());
   if (a === 'stats') return mount(myStatsView());
   if (a === 'plan') return mount(planView(q));
-  if (a === 'study') return mount(b ? groupView(b) : studyView());
+  if (a === 'study') { if (limited()) { go('#/home'); return; } return mount(b ? groupView(b) : studyView()); }
   if (a === 'admin' && isAdmin()) return mount(adminView(q));
   location.hash = '#/home';
 }

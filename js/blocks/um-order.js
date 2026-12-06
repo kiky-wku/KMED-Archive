@@ -1,4 +1,4 @@
-import { h, icon, toast, seg } from '../ui.js';
+import { h, icon, toast, seg, drawer } from '../ui.js';
 import { loadCards } from '../data/hanja.js';
 import { loadSentences, loadItems, saveItem, clearItems } from '../data/study.js';
 import { unitPicker } from './units.js';
@@ -46,7 +46,8 @@ export function umOrder(ctx, el) {
         h('div', { class: 'spd' }, h('span', {}, '속도'), seg([['slow', '느림'], ['mid', '보통'], ['fast', '빠름']], speed, (v) => { speed = v; try { localStorage.setItem('kmed:speed', v); } catch { /* 무시 */ } })),
         h('button', { class: 'tool-ic', title: '섞기', 'aria-label': '섞기', onclick: () => { order = shuffle(scope().map((s) => s.id)); draw(); toast('문장을 섞었습니다'); } }, icon('shuffle')),
         h('button', { class: 'tool-ic', title: '원래 순서', 'aria-label': '원래 순서', onclick: () => { order = null; draw(); toast('원래 순서로 되돌렸습니다'); } }, icon('restore')),
-        h('button', { class: 'tool-ic', title: '입력 지우기', 'aria-label': '입력 지우기', onclick: clearAll }, icon('trash'))),
+        h('button', { class: 'tool-ic', title: '입력 지우기', 'aria-label': '입력 지우기', onclick: clearAll }, icon('trash')),
+        h('button', { class: 'tool-ic rec-btn', title: '기록', 'aria-label': '기록', onclick: () => openRecords() }, icon('list'))),
       list,
       h('div', { class: 'ox-foot' }, h('button', { class: 'btn ink', onclick: gradeAll }, '보이는 문장 모두 채점')));
 
@@ -178,13 +179,59 @@ export function umOrder(ctx, el) {
       timers.set(s.id, t);
     }
 
+    // 지우기 : 지금 화면에 보이는 문장만 (틀린 문장 보기면 틀린 문장만)
     let armed = false;
     function clearAll(e) {
       const btn = e.currentTarget;
-      if (!armed) { armed = true; btn.classList.add('armed'); toast('한 번 더 누르면 고른 단원의 입력을 지웁니다'); setTimeout(() => { armed = false; btn.classList.remove('armed'); }, 2500); return; }
+      const ids = visible().map((s) => s.id).filter((id) => items.has(id));
+      if (!ids.length) { toast('지울 입력이 없습니다'); return; }
+      if (!armed) { armed = true; btn.classList.add('armed'); toast(`한 번 더 누르면 ${filter === 'no' ? '틀린 문장' : '보이는 문장'} ${ids.length}개의 입력을 지웁니다`); setTimeout(() => { armed = false; btn.classList.remove('armed'); }, 2500); return; }
       armed = false; btn.classList.remove('armed');
-      clearItems(KIND, items, scope().map((s) => s.id).filter((id) => items.has(id)));
-      draw(); toast('입력을 지웠습니다');
+      clearItems(KIND, items, ids);
+      draw(); drawRecords(); toast(`${ids.length}문장의 입력을 지웠습니다`);
+    }
+
+    // ── 기록 서랍 : 문장 번호 (맞음 초록, 틀림 빨강). 눌러서 고르고 고른 것만 지우기 ──
+    let rec = null; let rf = 'all';
+    const picked = new Set();
+    function openRecords() {
+      const body = h('div', { class: 'rec' });
+      rec = { body, d: drawer({ title: '기록', body, onClose: () => { rec = null; picked.clear(); } }) };
+      drawRecords();
+    }
+    function drawRecords() {
+      if (!rec) return;
+      const sc = scope();
+      const no = sc.filter((s) => st(s.id) === 'no'); const ok = sc.filter((s) => st(s.id) === 'ok');
+      const list = rf === 'no' ? no : rf === 'ok' ? ok : sc;
+      [...picked].forEach((id) => { if (!list.some((s) => s.id === id)) picked.delete(id); });
+      const tab = (v, label, n) => h('button', { class: v === rf ? 'on' : '', onclick: () => { rf = v; picked.clear(); drawRecords(); } }, label, h('b', {}, n));
+      rec.body.replaceChildren(...[
+        h('div', { class: 'segc full' }, tab('all', '전체', sc.length), tab('no', '틀림', no.length), tab('ok', '맞음', ok.length)),
+        list.length ? h('div', { class: 'jt-rec' }, list.map((s) => h('button', {
+          class: 'jr ' + (st(s.id) || '') + (picked.has(s.id) ? ' sel' : ''),
+          onclick: () => { picked.has(s.id) ? picked.delete(s.id) : picked.add(s.id); drawRecords(); },
+        }, h('b', {}, sc.indexOf(s) + 1), h('span', {}, (s.sentence || s.cards.join('')).slice(0, 4))))) : h('div', { class: 'rec-empty' }, '기록이 없습니다'),
+        picked.size ? h('div', { class: 'selbar' }, h('span', {}, `${picked.size}개`),
+          picked.size === 1 ? h('button', { onclick: () => goTo([...picked][0]) }, '이 문장으로') : null,
+          h('button', { onclick: () => clearPicked() }, '입력 지우기')) : null,
+        h('div', { class: 'rec-foot' },
+          h('button', { class: 'btn', disabled: !no.length, onclick: () => { rec.d.close(); filter = 'no'; fSeg.set?.('no'); draw(); } }, no.length ? `틀린 ${no.length}문장만 보기` : '틀린 문장 없음'),
+          h('button', { class: 'btn ghost', onclick: () => { picked.clear(); list.forEach((s) => picked.add(s.id)); drawRecords(); } }, '모두 고르기')),
+      ].filter(Boolean));
+    }
+    function clearPicked() {
+      const ids = [...picked].filter((id) => items.has(id));
+      picked.clear();
+      if (!ids.length) { drawRecords(); toast('지울 입력이 없습니다'); return; }
+      clearItems(KIND, items, ids);
+      draw(); drawRecords(); toast(`${ids.length}문장의 입력을 지웠습니다`);
+    }
+    function goTo(id) {
+      rec?.d.close();
+      if (!visible().some((s) => s.id === id)) { filter = 'all'; fSeg.set?.('all'); draw(); }
+      const v = views.get(id);
+      if (v) { v.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); v.el.classList.remove('pulse'); void v.el.offsetWidth; v.el.classList.add('pulse'); }
     }
 
     draw();
