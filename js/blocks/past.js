@@ -275,19 +275,36 @@ export function pastBlock(ctx, el, mode = 'past') {
         const right = q.type === 'mc' ? ansSet(q) : new Set([q.answer]);
         const btns = opts.map(([v, n, txt]) => h('button', { class: 'pq-opt' + (q.type === 'ox' ? ' pq-ox' : ''), onclick: () => pick(v) },
           h('span', { class: 'n' }, n), txt ? h('span', { class: 't' }, txt) : null));
+        const multi = q.type === 'mc' && right.size > 1;   // 모두 고르시오 : 여러 개 고른 뒤 확인
+        const isRight = (v) => (q.type === 'mc' ? right.has(Number(v)) : right.has(v));
         const paint = (chosen) => btns.forEach((b, i) => {
-          const v = opts[i][0]; const isRight = q.type === 'mc' ? right.has(Number(v)) : right.has(v);
-          b.disabled = true; b.classList.toggle('right', isRight); b.classList.toggle('wrong', v === chosen && !isRight);
+          const v = opts[i][0];
+          b.disabled = true; b.classList.remove('sel'); b.classList.toggle('right', isRight(v)); b.classList.toggle('wrong', chosen.has(v) && !isRight(v));
         });
-        function pick(v) {
-          if (revealed) return;
-          const ok = q.type === 'mc' ? right.has(Number(v)) : right.has(v);
-          paint(v); grade(ok, { a: v }); reveal(true);
+        const chosenNow = new Set();
+        function check() {
+          if (revealed || !chosenNow.size) return;
+          const ok = chosenNow.size === right.size && [...chosenNow].every(isRight);
+          paint(chosenNow); grade(ok, { a: [...chosenNow].join(',') }); reveal(true);
           card.querySelector('.pq-meta .sp')?.before(h('span', { class: `pq-chip ${ok ? 'ok' : 'no'}` }, ok ? '맞음' : '틀림'));
         }
+        function pick(v) {
+          if (revealed) return;
+          if (multi) {
+            chosenNow.has(v) ? chosenNow.delete(v) : chosenNow.add(v);
+            btns.forEach((b, i) => b.classList.toggle('sel', chosenNow.has(opts[i][0])));
+            chk.disabled = !chosenNow.size;
+            return;
+          }
+          const ok = isRight(v);
+          paint(new Set([v])); grade(ok, { a: v }); reveal(true);
+          card.querySelector('.pq-meta .sp')?.before(h('span', { class: `pq-chip ${ok ? 'ok' : 'no'}` }, ok ? '맞음' : '틀림'));
+        }
+        const chk = h('button', { class: 'btn ink pq-check', disabled: true, onclick: check }, '확인', h('kbd', {}, 'Enter'));
         card.append(h('div', { class: 'pq-opts' + (q.type === 'ox' ? ' pq-oxs' : '') }, btns));   // 'ox' 는 다른 탭 이름이라 따로
         card.pick = (i) => opts[i] && pick(opts[i][0]);
-        if (it.status && it.data?.a) { paint(it.data.a); reveal(true); }
+        if (multi) { act.replaceChildren(chk); stage.check = check; } else stage.check = null;
+        if (it.status && it.data?.a) { paint(new Set(String(it.data.a).split(','))); reveal(true); }
       } else {
         const ta = h('textarea', { class: 'pq-in', placeholder: q.type === 'essay' ? '답안을 적어보세요' : '답을 적어보세요', spellcheck: 'false', rows: q.type === 'essay' ? 5 : 2 });
         ta.value = it.data?.t || '';
@@ -343,7 +360,7 @@ export function pastBlock(ctx, el, mode = 'past') {
       if (/^[1-9]$/.test(e.key) && q.type === 'mc') { e.preventDefault(); card.pick?.(Number(e.key) - 1); }
       else if (q.type === 'ox' && OX) { e.preventDefault(); card.pick?.(OX === 'O' ? 0 : 1); }
       else if (e.key === 'ArrowDown' && !revealed && !AUTO.has(q.type)) { e.preventDefault(); stage.reveal?.(); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (revealed) stage.querySelector('.pq-next')?.click(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (revealed) stage.querySelector('.pq-next')?.click(); else stage.check?.(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (selfGrade) stage.querySelector('.pq-g.no').click(); else move(-1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (selfGrade) stage.querySelector('.pq-g.ok').click(); else move(1); }
     };

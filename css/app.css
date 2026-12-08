@@ -1678,6 +1678,7 @@ html.offline body::after{content:'인터넷 연결 없음. 이 기기에 저장�
 .pq-opt.pq-ox.right .n{color:var(--green)} .pq-opt.pq-ox.wrong .n{color:var(--red)}
 .pq-opt.right{border-color:var(--green);background:var(--green-soft)} .pq-opt.right .n{color:var(--green)}
 .pq-opt.wrong{border-color:var(--red);background:var(--red-soft)} .pq-opt.wrong .n{color:var(--red)}
+.pq-opt.sel{border-color:var(--blue);background:var(--blue-soft,#eef4ff)} .pq-opt.sel .n{color:var(--blue)}
 .pq-opt[disabled]{cursor:default}
 .pq-opt[disabled]:not(.right):not(.wrong){opacity:.55}
 .pq-in{display:block;width:100%;margin-top:18px;padding:14px 16px;border-radius:14px;border:1.5px solid var(--line);font:inherit;font-size:16px;line-height:1.6;resize:vertical;outline:0;background:#fff}
