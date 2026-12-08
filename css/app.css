@@ -415,10 +415,14 @@ select.input{appearance:none;-webkit-appearance:none;padding-right:36px;cursor:p
 .stage.nx .scene,.stage.nx .h-row{animation:cardNext .35s var(--ease) both}
 @keyframes cardNext{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
 .scene{perspective:1600px}
-.flip{position:relative;height:min(52vh,440px);min-height:320px;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.75,.2,1)}
-.flip.on{transform:rotateY(180deg)}
+.flip{position:relative;height:min(52vh,440px);min-height:320px}
+/* 뒤집지 않고 정답이 서서히 */
+.flip>.face{transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.flip>.face.back{opacity:0;transform:translateY(6px);pointer-events:none}
+.flip.on>.face.front{opacity:0;pointer-events:none;transition-duration:.25s}
+.flip.on>.face.back{opacity:1;transform:none;pointer-events:auto}
+.flip.now>.face{transition:none}
 .face,.qcard{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:28px;background:#fff;box-shadow:var(--sh2);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center}
-.face.back{transform:rotateY(180deg)}
 .qcard{position:relative;height:min(52vh,440px);min-height:320px}
 .card-meta{position:absolute;top:16px;left:22px;right:16px;display:flex;align-items:center;justify-content:space-between}
 .card-meta .idx{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -2760,3 +2764,4 @@ button.gr-tdy:active .uface{transform:scale(.94)}
 .gr-drawer .gr-feed{flex:1;overflow-y:auto;padding:0 24px calc(24px + var(--safe-b))}
 .gr-drawer .gr-it{padding:14px 0}
 .jr.sel{box-shadow:0 0 0 2px var(--blue)}
+.q-tools .tool-ic.on{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1.5px var(--text)}

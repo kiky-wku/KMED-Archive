@@ -121,7 +121,7 @@ export function hanjaQuiz(ctx, el, mode) {
           if (phase !== 'ask') return;
           const ok = matchReading(input.value, c);
           verdict.className = 'verdict ' + (ok ? 'ok' : 'no');
-          verdict.textContent = ok ? '정답과 일치합니다' : (input.value.trim() ? `입력 · ${input.value.trim()}` : '입력 없음');
+          verdict.textContent = ok ? '정답과 일치합니다' : (input.value.trim() ? `내 답 : ${input.value.trim()}` : '입력 없음');
           flip.classList.add('on'); phase = 'shown'; input.blur();
           actions.replaceChildren(...gradeBtns(ok));
         };

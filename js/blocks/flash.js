@@ -74,6 +74,14 @@ export function flash(ctx, el) {
     document.addEventListener('fullscreenchange', onFs);
     offs.push(() => { document.removeEventListener('fullscreenchange', onFs); if (document.documentElement.classList.contains('fc-focus')) setFull(false); });
     const stage = h('section', { class: 'stage' });
+    // 직접 쓰기 : 답을 쳐 보고 확인 (글 카드만)
+    let typing = localStorage.getItem('kmed:ftype') === '1';
+    const typeBtn = h('button', { class: 'tool-ic' + (typing ? ' on' : ''), title: '직접 쓰기', 'aria-label': '직접 쓰기', onclick: () => {
+      typing = !typing; typeBtn.classList.toggle('on', typing);
+      try { localStorage.setItem('kmed:ftype', typing ? '1' : '0'); } catch { /* 무시 */ }
+      toast(typing ? '답을 직접 써 보고 확인합니다' : '카드를 눌러 정답을 봅니다');
+      if (phase === 'ask') renderStage();
+    } }, icon('type'));
     let hideAll = localStorage.getItem('kmed:occ-one') !== '1';
     el.append(
       ...(todoBar ? [todoBar] : []),
@@ -92,7 +100,7 @@ export function flash(ctx, el) {
         counts, h('div', { class: 'sp' }),
         h('div', { class: 'q-tools' }, h('button', { class: 'tool-ic', title: '섞기', 'aria-label': '섞기', onclick: () => { shuffle(deck.order); deck.pos = 0; deck.save(); render(); toast('카드를 섞었습니다'); } }, icon('shuffle')),
         h('button', { class: 'tool-ic', title: '원래 순서', 'aria-label': '원래 순서', onclick: () => { deck.order = scope.slice(); deck.pos = 0; deck.save(); render(); toast('원래 순서로 되돌렸습니다'); } }, icon('restore')),
-        recBtn, fullBtn)),
+        typeBtn, recBtn, fullBtn)),
       bar, stage);
 
     let phase = 'ask';
@@ -186,25 +194,41 @@ export function flash(ctx, el) {
           front.classList.add('shown');
           void back;
         };
-      } else {
+      }
+      const verdict = h('div', { class: 'verdict' });
+      if (!c.occ) {
         flip = h('div', { class: 'flip fc' },
           h('div', { class: 'face front' + (qi ? ' has-img' : '') }, meta, ...body(q, qi), hn.panel),
-          h('div', { class: 'face back' + (ai ? ' has-img' : '') }, h('div', { class: 'fc-q' }, q || (qi ? '사진' : '')), ...body(a, ai)));
+          h('div', { class: 'face back' + (ai ? ' has-img' : '') }, h('div', { class: 'fc-q' }, q || (qi ? '사진' : '')), ...body(a, ai), verdict));
       }
+      const write = typing && !c.occ && !!a;
+      const input = write ? h('input', { class: 'ans-in', placeholder: '답을 입력하세요', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' }) : null;
       const actions = h('div', { class: 'stage-act' });
       const turn = (instant) => {
         if (phase !== 'ask') return;
-        if (instant === true) { flip.style.transition = 'none'; requestAnimationFrame(() => { flip.style.transition = ''; }); }
+        if (instant === true) { flip.classList.add('now'); requestAnimationFrame(() => requestAnimationFrame(() => flip.classList.remove('now'))); }
+        let ok = null;
+        if (input) {
+          const t = input.value.trim();
+          ok = t ? matchAnswer(t, a) : false;
+          verdict.className = 'verdict ' + (ok ? 'ok' : 'no');
+          verdict.textContent = ok ? '정답과 일치합니다' : (t ? `내 답 : ${t}` : '입력 없음');
+          input.blur();
+        }
         if (flip.reveal) flip.reveal(); else flip.classList.add('on');
         phase = 'shown';
         actions.replaceChildren(
-          h('button', { class: 'gbtn no', onclick: () => record(false) }, icon('x', 'icon s'), '틀림', h('kbd', {}, '←')),
-          h('button', { class: 'gbtn ok', onclick: () => record(true) }, icon('check', 'icon s'), '맞음', h('kbd', {}, '→')));
+          h('button', { class: 'gbtn no' + (ok === false ? ' hint' : ''), onclick: () => record(false) }, icon('x', 'icon s'), '틀림', h('kbd', {}, '←')),
+          h('button', { class: 'gbtn ok' + (ok === true ? ' hint' : ''), onclick: () => record(true) }, icon('check', 'icon s'), '맞음', h('kbd', {}, '→')));
       };
       flip.addEventListener('click', () => turn());
       stage.turn = turn;
-      actions.append(h('button', { class: 'btn ink', onclick: () => turn() }, c.occ ? '정답 보기' : '뒤집기', h('kbd', { class: 'k' }, 'Space')));
+      if (input) {
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); turn(); } });
+        actions.append(h('div', { class: 'ans' }, input, h('button', { class: 'ans-go', 'aria-label': '확인', onclick: () => turn() }, icon('right'))));
+      } else actions.append(h('button', { class: 'btn ink', onclick: () => turn() }, '정답 보기', h('kbd', { class: 'k' }, 'Space')));
       stage.replaceChildren(h('div', { class: 'scene' }, flip), actions);
+      if (input) setTimeout(() => { if (alive && document.contains(input)) input.focus({ preventScroll: true }); }, 60);
     }
 
     // ── 기록 서랍 ──
@@ -263,6 +287,15 @@ export function flash(ctx, el) {
   })();
 
   return () => { alive = false; offs.forEach((f) => f()); };
+}
+
+// 쓴 답이 정답과 같은지 : 전체, 줄, 쉼표나 / 로 나눈 조각, 괄호를 뺀 것 중 하나와 같으면 맞음
+function matchAnswer(t, a) {
+  const norm = (x) => String(x || '').toLowerCase().replace(/[\s.,·!?~'"’“”()（）\[\]]/g, '');
+  const k = norm(t); if (!k) return false;
+  const lines = String(a).split(/\n+/);
+  const parts = [a, ...lines, ...lines.flatMap((l) => l.split(/[,，;/、]+/)), ...lines.map((l) => l.replace(/\(.*?\)|（.*?）/g, ''))];
+  return parts.some((p) => norm(p) && norm(p) === k);
 }
 
 // 그림 카드 그림 + 크게 보기 버튼
