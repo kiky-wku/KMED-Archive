@@ -2778,3 +2778,6 @@ button.gr-tdy:active .uface{transform:scale(.94)}
 .wl-st .icon{width:13px;height:13px;stroke-width:2.6}
 .st-ok .wl-st{background:var(--green-soft);color:var(--green)}
 .st-no .wl-st{background:var(--red-soft);color:var(--red)}
+/* 카드 목록 : 마우스를 올린 줄만 */
+.wl-r{transition:background-color .15s}
+@media (hover:hover){.wl-rows .wl-r:hover{background:#F2F6FF}.wl-rows .wl-r:hover .wl-b{color:var(--text)}}
