@@ -1,5 +1,5 @@
 import { h, icon, toast, seg } from '../ui.js';
-import { loadFlashAll, loadOcc, loadMyHints, myHintOf, saveMyHint } from '../data/study.js';
+import { loadFlashAll, loadOcc, loadMyHints, myHintOf, saveMyHint, loadItems } from '../data/study.js';
 import { imgEl, zoomImg } from '../data/images.js';
 import { occView, occZoom } from './occ-view.js';
 import { unitPicker } from './units.js';
@@ -15,7 +15,10 @@ export function wordList(ctx, el) {
   el.append(h('div', { class: 'wl-sk' }, ...[0, 1, 2, 3, 4].map(() => h('i', { class: 'skel' }))));
 
   (async () => {
-    const [cards, sets] = await Promise.all([loadFlashAll(ctx.range.id).catch(() => []), loadOcc(ctx.range.id), loadMyHints()]);
+    // 맞음, 틀림 : 플래시카드에서 지금 쓰는 쪽(앞면 먼저 / 뒷면 먼저) 기록
+    const fmode = localStorage.getItem('kmed:fmode') === 'b' ? 'b' : 'f';
+    const [cards, sets, , items] = await Promise.all([loadFlashAll(ctx.range.id).catch(() => []), loadOcc(ctx.range.id), loadMyHints(), loadItems(`flash_${fmode}`).catch(() => new Map())]);
+    const st = (id) => items.get(id)?.status || null;
     if (!alive) return;
     const text = cards.filter((c) => !c.occ);
     const pics = sets.filter((x) => x.img && (x.kind === 'whole' ? (x.labels || [])[0] : (x.boxes || []).some((b) => b.name)));
@@ -33,6 +36,7 @@ export function wordList(ctx, el) {
     let sel = []; try { sel = JSON.parse(localStorage.getItem(selKey) || '[]').filter((d) => decks.some((x) => x.id === d)); } catch { sel = []; }
     let cover = localStorage.getItem('kmed:wlcover') === '1';
     let q = '';
+    let only = null; // 'ok' | 'no' : 맞은 것만, 틀린 것만
 
     // 단어 / 그림 (둘 다 있을 때만 고름)
     const both = text.length && pics.length;
@@ -46,20 +50,31 @@ export function wordList(ctx, el) {
     sInp.addEventListener('blur', () => { setTimeout(() => { if (!sInp.value && document.activeElement !== sInp) srch.classList.remove('on'); }, 150); });
     const coverSeg = seg([['all', '전체 보기'], ['cover', '뜻 가리기']], cover ? 'cover' : 'all', (v) => { cover = v === 'cover'; try { localStorage.setItem('kmed:wlcover', cover ? '1' : '0'); } catch { /* 무시 */ } paint(); });
     coverSeg.style.display = view === 'word' ? '' : 'none';
+    // 맞음 n, 틀림 n : 누르면 그것만 보기
+    const cnt = h('div', { class: 'wl-cnt' });
+    function paintCnt() {
+      const pool = text.filter((c) => !sel.length || sel.includes(c.deck || '기본'));
+      const n = (k) => pool.filter((c) => st(c.id) === k).length;
+      const b = (k, label) => h('button', { class: `wl-cb ${k}` + (only === k ? ' on' : ''), 'aria-pressed': only === k ? 'true' : 'false', onclick: () => { only = only === k ? null : k; paint(); } }, h('b', {}, n(k)), ` ${label}`);
+      cnt.replaceChildren(b('ok', '맞음'), b('no', '틀림'));
+      cnt.style.display = view === 'word' && (n('ok') || n('no') || only) ? '' : 'none';
+    }
     // 한 줄 : [단어 | 그림] [묶음] [다 보기 | 뜻 가리기]  ……  (찾기)
     const bar = h('div', { class: 'q-bar wl-bar' },
       both ? seg([['word', '글 카드'], ['pic', '그림 카드']], view, (v) => { view = v; try { localStorage.setItem('kmed:wlview', v); } catch { /* 무시 */ } coverSeg.style.display = v === 'word' ? '' : 'none'; paint(); }) : null,
       decks.length > 1 ? unitPicker(() => decks.filter((d) => (view === 'pic' ? pics : text).some((x) => (x.deck || '기본') === d.id)), sel, (v) => { sel = v; try { localStorage.setItem(selKey, JSON.stringify(v)); } catch { /* 무시 */ } paint(); }, '전체 묶음') : null,
-      coverSeg, h('div', { class: 'sp' }), srch);
+      coverSeg, cnt, h('div', { class: 'sp' }), srch);
     const list = h('div', { class: 'wl-list' });
     el.replaceChildren(bar, list);
 
     const hit = (...t) => !q || t.some((x) => String(x || '').toLowerCase().includes(q));
+    let anySt = false; // 기록이 하나라도 있으면 모든 줄에 표시 자리를 둬서 단어 줄을 맞춤
     function paint() {
+      anySt = text.some((c) => st(c.id));
       const show = decks.filter((d) => !sel.length || sel.includes(d.id));
       const out = []; let lastG = null; let n = 0;
       for (const d of show) {
-        const rows = view === 'word' ? text.filter((c) => (c.deck || '기본') === d.id && hit(c.front, c.back, c.hint, myHintOf(c.id))) : [];
+        const rows = view === 'word' ? text.filter((c) => (c.deck || '기본') === d.id && (!only || st(c.id) === only) && hit(c.front, c.back, c.hint, myHintOf(c.id))) : [];
         const ps = view === 'pic' ? pics.filter((x) => (x.deck || '기본') === d.id && hit(x.title, ...(x.labels || []), ...(x.boxes || []).map((b) => b.name))) : [];
         if (!rows.length && !ps.length) continue;
         if (d.group && d.group !== lastG) { out.push(h('h2', { class: 'wl-wk' }, d.group)); lastG = d.group; }
@@ -69,7 +84,8 @@ export function wordList(ctx, el) {
           rows.length ? h('div', { class: 'wl-rows card' }, rows.map(row)) : null,
           ...ps.map(pic)));
       }
-      list.replaceChildren(...(out.length ? out : [h('div', { class: 'empty sm-e' }, q ? '찾는 단어가 없습니다' : view === 'pic' ? '이 묶음에는 그림이 없습니다' : '이 묶음에는 단어가 없습니다')]));
+      paintCnt();
+      list.replaceChildren(...(out.length ? out : [h('div', { class: 'empty sm-e' }, q ? '찾는 단어가 없습니다' : only ? (only === 'ok' ? '맞은 단어가 없습니다' : '틀린 단어가 없습니다') : view === 'pic' ? '이 묶음에는 그림이 없습니다' : '이 묶음에는 단어가 없습니다')]));
     }
 
     // 뜻 (가리기 모드면 눌러서 보기)
@@ -82,8 +98,9 @@ export function wordList(ctx, el) {
     // 글 카드 한 줄
     function row(c) {
       const imgs = [c.front_img, c.back_img].filter(Boolean);
-      const r = h('div', { class: 'wl-r' + (myHintOf(c.id) ? ' hasmine' : '') },
-        h('div', { class: 'wl-f' }, c.front || (c.front_img ? '사진' : '')),
+      const s2 = st(c.id);
+      const r = h('div', { class: 'wl-r' + (myHintOf(c.id) ? ' hasmine' : '') + (s2 ? ` st-${s2}` : '') },
+        h('div', { class: 'wl-f' }, s2 ? h('span', { class: 'wl-st', title: s2 === 'ok' ? '맞음' : '틀림' }, icon(s2 === 'ok' ? 'check' : 'x', 'icon s')) : anySt ? h('span', { class: 'wl-st' }) : null, c.front || (c.front_img ? '사진' : '')),
         meaning(c.back || (c.back_img ? '사진' : '')),
         hintBtn(c.id),
         imgs.length ? h('div', { class: 'wl-imgs' }, imgs.map((k) => { const im = imgEl(k, 'wl-th'); im.addEventListener('click', () => zoomImg(k)); return im; })) : null,

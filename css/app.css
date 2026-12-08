@@ -2765,3 +2765,16 @@ button.gr-tdy:active .uface{transform:scale(.94)}
 .gr-drawer .gr-it{padding:14px 0}
 .jr.sel{box-shadow:0 0 0 2px var(--blue)}
 .q-tools .tool-ic.on{background:#fff;color:var(--text);box-shadow:inset 0 0 0 1.5px var(--text)}
+
+/* 카드 목록 : 맞음, 틀림 */
+.wl-cnt{display:flex;gap:4px;margin-left:4px}
+.wl-cb{display:flex;align-items:center;gap:4px;height:34px;padding:0 10px;border-radius:10px;font-size:15px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums;transition:background-color .15s}
+.wl-cb b{font-weight:700}
+.wl-cb.ok b{color:var(--green)} .wl-cb.no b{color:var(--red)}
+.wl-cb:hover{background:rgba(0,0,0,.04)}
+.wl-cb.on{background:#fff;box-shadow:inset 0 0 0 1.5px currentColor}
+.wl-cb.ok.on{color:var(--green)} .wl-cb.no.on{color:var(--red)}
+.wl-st{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:8px;vertical-align:-3px;border-radius:50%}
+.wl-st .icon{width:13px;height:13px;stroke-width:2.6}
+.st-ok .wl-st{background:var(--green-soft);color:var(--green)}
+.st-no .wl-st{background:var(--red-soft);color:var(--red)}
