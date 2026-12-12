@@ -2781,3 +2781,13 @@ button.gr-tdy:active .uface{transform:scale(.94)}
 /* 카드 목록 : 마우스를 올린 줄만 */
 .wl-r{transition:background-color .15s}
 @media (hover:hover){.wl-rows .wl-r:hover{background:#F2F6FF}.wl-rows .wl-r:hover .wl-b{color:var(--text)}}
+
+/* 한자 목록 : 골라서 단어장에 담기 */
+.hg-top .hg-pw{margin-left:auto}
+.hg .hc{cursor:pointer;position:relative}
+.hc.pick{box-shadow:0 0 0 2px var(--text);border-color:transparent}
+.hc.inwb::after{content:'';position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:#E8A300}
+.hg-selbar{white-space:nowrap;position:sticky;bottom:16px;z-index:5;display:flex;align-items:center;gap:8px;width:max-content;max-width:100%;margin:16px auto 0;padding:8px 8px 8px 18px;background:#fff;border-radius:18px;box-shadow:var(--sh2);opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .25s var(--ease)}
+.hg-selbar.on{opacity:1;transform:none;pointer-events:auto}
+.hg-sn{font-size:15px;font-weight:700;margin-right:4px;font-variant-numeric:tabular-nums}
+.hg-selbar .btn{height:40px}
