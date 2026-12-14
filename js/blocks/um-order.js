@@ -68,13 +68,30 @@ export function umOrder(ctx, el) {
     }
 
     const views = new Map(); // id → { el, row, ans, btn }
+    // 문장이 많으면 폰 브라우저가 멈춤 → 20개씩, 내려가면 더 그림
+    const STEP = 20;
+    let cur = []; let shown = 0;
+    const tail = h('div', { class: 'ox-more' });
+    const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); }, { rootMargin: '800px 0px' }) : null;
+    offs.push(() => io?.disconnect());
+    function more(upto = shown + STEP) {
+      const end = Math.min(cur.length, upto);
+      if (end <= shown) return;
+      const frag = document.createDocumentFragment();
+      for (let i = shown; i < end; i++) frag.append(item(cur[i], i));
+      shown = end;
+      tail.before(frag);
+      if (shown >= cur.length) io?.unobserve(tail);
+    }
     function draw() {
       timers.forEach((t) => t.forEach(clearTimeout)); timers.clear();
       views.clear();
       renderCounts();
-      const arr = visible();
-      if (!arr.length) { list.replaceChildren(h('div', { class: 'box-empty' }, filter === 'no' ? '틀린 문장이 없습니다' : '문장이 없습니다')); return; }
-      list.replaceChildren(...arr.map((s, i) => item(s, i)));
+      cur = visible(); shown = 0;
+      if (!cur.length) { list.replaceChildren(h('div', { class: 'box-empty' }, filter === 'no' ? '틀린 문장이 없습니다' : '문장이 없습니다')); return; }
+      list.replaceChildren(tail);
+      more();
+      if (io) { io.unobserve(tail); if (shown < cur.length) io.observe(tail); } else more(cur.length);
     }
 
     function item(s, i) {
@@ -87,7 +104,7 @@ export function umOrder(ctx, el) {
       ta.addEventListener('input', () => { fit(); saveItem(KIND, items, s.id, { data: { t: ta.value } }, 700); });
       requestAnimationFrame(fit);
       const hn = hint(s.hint);
-      const node = h('article', { class: 'ox', style: { animationDelay: `${Math.min(i, 8) * 0.03}s` } },
+      const node = h('article', { class: 'ox', style: { animationDelay: `${Math.min(i % STEP, 8) * 0.03}s` } },
         h('header', {},
           h('span', { class: 'num' }, i + 1),
           h('div', { class: 'sen' }, s.sentence || s.cards.join('')),
@@ -230,6 +247,8 @@ export function umOrder(ctx, el) {
     function goTo(id) {
       rec?.d.close();
       if (!visible().some((s) => s.id === id)) { filter = 'all'; fSeg.set?.('all'); draw(); }
+      const at = cur.findIndex((s) => s.id === id);
+      if (at >= shown) more(at + 1);
       const v = views.get(id);
       if (v) { v.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); v.el.classList.remove('pulse'); void v.el.offsetWidth; v.el.classList.add('pulse'); }
     }
